@@ -95,6 +95,36 @@ try {
   console.log(
     "Concurrent duplicate receipt posted once. One final-unit issue succeeded and one was rejected.",
   );
+
+  await apply(move("receipt", 2, { batch: "X" }));
+  const checkout = (requestId = crypto.randomUUID()) =>
+    dispatch(sql, org, "posCommit", {
+      ...scope,
+      requestId,
+      kind: "sale",
+      items: [{ id: org, quantity: 1, price: 499, currency: "INR" }],
+      taxBps: 0,
+      discountBps: 0,
+      confirmed: true,
+      payment: "cash",
+    });
+  const key = crypto.randomUUID();
+  const copies = await Promise.all([checkout(key), checkout(key)]);
+  assert.equal(copies[0].id, copies[1].id);
+  const competition = await Promise.allSettled([checkout(), checkout()]);
+  assert.equal(competition.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(
+    competition.find((r) => r.status === "rejected")?.reason.code,
+    "P6007",
+  );
+  assert.equal((await read()).lots[0].available, 0);
+  assert.equal(
+    (await sql`select count(*)::int as n from bia.pos_receipts`)[0].n,
+    2,
+  );
+  console.log(
+    "Duplicate checkout created one bill. Concurrent final-unit sales created one more.",
+  );
 } finally {
   if (server.listening) server.close();
   await sql.end();

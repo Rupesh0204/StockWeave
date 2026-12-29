@@ -51,6 +51,11 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (["posRegister", "posHistory", "posCommit"].includes(action)) {
+    const [record] =
+      await client`select bia.pos(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
+    return record.result;
+  }
   const [row] = [
     "inventory",
     "stockMove",

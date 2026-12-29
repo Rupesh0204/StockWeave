@@ -1,4 +1,5 @@
 "use client";
+import Pos from "./pos";
 import Inventory from "./inventory";
 import Catalog from "./catalog";
 
@@ -121,6 +122,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [pos, showPos] = useState(false);
   const [inventory, showInventory] = useState(false);
   const [catalog, showCatalog] = useState(false);
   const [network, showNetwork] = useState(false);
@@ -148,6 +150,30 @@ export default function Workspace({ api }: { api: string }) {
         body: JSON.stringify(data),
         cache: "no-store",
       });
+      if (!response.ok && response.status !== 401 && action.startsWith("pos")) {
+        const code = (await response.json()).error?.code;
+        const errors: Record<string, string> = {
+          PRICE_CHANGED:
+            "Price or product changed. Remove the affected line and add it again.",
+          INSUFFICIENT:
+            "Insufficient sellable stock. Check the updated quantities.",
+          OVER_RETURN:
+            "Already reversed or above the remaining quantity. Reopen the receipt.",
+          MIXED_CURRENCY: "Use one currency per transaction.",
+          REVIEWED:
+            "Return changed. Reopen the invoice to check the remaining refund.",
+          ACCESS_DENIED:
+            "This action requires access to this outlet or a manager.",
+          SITE_INACTIVE: "This location is paused or closed.",
+          INVALID_INPUT:
+            "Check quantities, discount, tax and payment confirmation.",
+          INVALID_SCOPE: "Check quantities and units.",
+        };
+        throw Error(
+          errors[code] ||
+            "Could not confirm this operation. Check receipts before retrying.",
+        );
+      }
       if (
         !response.ok &&
         ["inventory", "stockHistory", "stockCheck", "stockMove"].includes(
@@ -323,6 +349,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showPos(false);
                   showInventory(false);
                   showCatalog(false);
                   showNetwork(false);
@@ -337,7 +364,15 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && inventory ? (
+          {team && current && pos ? (
+            <Pos
+              key={org}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => showPos(false)}
+            />
+          ) : team && current && inventory ? (
             <Inventory
               key={org}
               org={org}
@@ -365,6 +400,27 @@ export default function Workspace({ api }: { api: string }) {
             />
           ) : (
             <>
+              {team &&
+                current &&
+                [
+                  "owner",
+                  "admin",
+                  "regional_manager",
+                  "branch_manager",
+                  "cashier",
+                ].includes(team.role) && (
+                  <div className="row mt-5">
+                    <button
+                      onClick={() => {
+                        tell("");
+                        showPos(true);
+                      }}
+                    >
+                      Point of sale →
+                    </button>
+                    <small>Checkout, labels, invoices and returns</small>
+                  </div>
+                )}
               {team && current && (
                 <div className="row mt-5">
                   <button

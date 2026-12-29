@@ -1,0 +1,779 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  fractional,
+  rounded,
+  match,
+  money,
+  totals,
+  type History,
+  type Item,
+  type Receipt,
+  type Register,
+  type CartLine,
+} from "./pos-data";
+import { Invoice, Label, Scanner } from "./pos-tools";
+import "./pos.css";
+
+type Props = {
+  org: string;
+  sites: { id: string; name: string; kind: string }[];
+  back: () => void;
+  request: (action: string, payload: object) => Promise<unknown>;
+};
+type ReturnInfo = {
+  originalId: string;
+  returnVariant: string;
+  returnQuantity: number;
+  reason: string;
+};
+const pages = ["Register", "Receipts", "Return requests"] as const;
+function Counter({
+  org,
+  site,
+  request,
+}: {
+  org: string;
+  site: string;
+  request: Props["request"];
+}) {
+  const [tab, show] = useState<(typeof pages)[number]>("Register");
+  const [register, setRegister] = useState<Register>();
+  const [history, setHistory] = useState<History>();
+  const [day, date] = useState("");
+  const [page, go] = useState(0);
+  const [revision, reload] = useState(0);
+  const [message, tell] = useState("");
+  const [busy, wait] = useState(false);
+  const [camera, scan] = useState(false);
+  const [label, printLabel] = useState<Item>();
+  const [query, search] = useState("");
+  const [cart, update] = useState<CartLine[]>([]);
+  const [discount, reduce] = useState("0"),
+    [tax, levy] = useState("0");
+  const [bill, view] = useState<Receipt>();
+  const [exchange, credit] = useState<
+    ReturnInfo & { amount: number; currency: string; invoice: number }
+  >();
+  const [returnId, choose] = useState("");
+  const [qty, change] = useState("1");
+  const [reason, explain] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const running = useRef(false);
+  const last = useRef({ payload: "", id: "" });
+  const scope = { organizationId: org, locationId: site };
+  const amount = (n: number) =>
+    money(n, cart[0]?.currency || exchange?.currency || "INR");
+  const discountBps = Math.max(
+      0,
+      Math.min(10000, Math.round(Number(discount) * 100) || 0),
+    ),
+    taxBps = Math.max(0, Math.min(10000, Math.round(Number(tax) * 100) || 0));
+  const sums = totals(cart, discountBps, taxBps);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const target = { organizationId: org, locationId: site };
+      const data = (await request("posRegister", target)) as Register;
+      if (!active) return;
+      setRegister(data);
+      if (tab === "Receipts") {
+        const list = (await request("posHistory", {
+          ...target,
+          date: day || data.date,
+          page,
+        })) as History;
+        if (active) setHistory(list);
+      }
+    }
+    load().catch((e) => {
+      if (active) tell(e.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, [org, site, tab, day, page, revision, request]);
+  function refresh() {
+    setHistory(undefined);
+    reload((v) => v + 1);
+  }
+  function clear() {
+    update([]);
+    reduce("0");
+    levy("0");
+    credit(undefined);
+  }
+  function navigate(next: (typeof pages)[number]) {
+    show(next);
+    view(undefined);
+    choose("");
+    explain("");
+    change("1");
+    scan(false);
+    printLabel(undefined);
+    tell("");
+    go(0);
+    setHistory(undefined);
+  }
+  function add(item: Item) {
+    if (
+      (cart[0]?.currency || exchange?.currency || item.currency) !==
+      item.currency
+    )
+      return tell("Use one currency per bill.");
+    const existing = cart.find((l) => l.id === item.id);
+    const quantity = Number(
+      ((existing?.quantity || 0) + Math.min(1, item.available)).toFixed(3),
+    );
+    if (!quantity || quantity > item.available || quantity > 10000)
+      return tell("Insufficient stock or quantity limit reached.");
+    if (!existing && cart.length >= 40)
+      return tell("Maximum 40 distinct variants per invoice.");
+    update(
+      existing
+        ? cart.map((l) => (l.id === item.id ? { ...l, quantity } : l))
+        : [
+            ...cart,
+            {
+              id: item.id,
+              price: item.price,
+              currency: item.currency,
+              quantity,
+            },
+          ],
+    );
+    tell("");
+    search("");
+    input.current?.focus();
+  }
+  function lookup(value: string) {
+    scan(false);
+    try {
+      add(match(register?.items || [], value));
+    } catch (e) {
+      tell((e as Error).message);
+    }
+  }
+  async function commit(command: object) {
+    if (running.current) return;
+    running.current = true;
+    wait(true);
+    tell("");
+    const payload = { ...scope, ...command };
+    const signature = JSON.stringify(payload);
+    if (last.current.payload !== signature)
+      last.current = { payload: signature, id: crypto.randomUUID() };
+    try {
+      const receipt = (await request("posCommit", {
+        ...payload,
+        requestId: last.current.id,
+      })) as Receipt & { requested?: boolean; rejected?: boolean };
+      last.current = { payload: "", id: "" };
+      if (receipt.requested || receipt.rejected) {
+        navigate(receipt.rejected ? "Return requests" : "Receipts");
+        tell(
+          receipt.rejected
+            ? "Request rejected."
+            : "Return submitted to a manager.",
+        );
+      } else {
+        if (receipt.kind === "sale" || receipt.kind === "exchange") clear();
+        navigate("Receipts");
+        date(receipt.date);
+        view(receipt);
+      }
+      refresh();
+    } catch (e) {
+      tell((e as Error).message);
+      refresh();
+    } finally {
+      running.current = false;
+      wait(false);
+    }
+  }
+  function checkout(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (!cart.length) return;
+    const back = exchange
+      ? {
+          originalId: exchange.originalId,
+          returnVariant: exchange.returnVariant,
+          returnQuantity: exchange.returnQuantity,
+          expectedRefund: exchange.amount,
+          reason: exchange.reason,
+        }
+      : {};
+    void commit({
+      ...back,
+      kind: exchange ? "exchange" : "sale",
+      payment: f.get("payment"),
+      confirmed: true,
+      discountBps,
+      taxBps,
+      items: cart,
+    });
+  }
+  const returned = bill?.returned || {};
+  const eligible =
+    bill?.lines.filter(
+      (l) => l.direction === "sold" && (returned[l.id] || 0) < l.quantity,
+    ) || [];
+  const selected = eligible.find((l) => l.id === returnId) || eligible[0];
+  const previous = returned[selected?.id] || 0;
+  const max = selected ? Number((selected.quantity - previous).toFixed(3)) : 0;
+  const refund = selected
+    ? refundShare(selected.total, selected.quantity, previous, Number(qty))
+    : 0;
+  function reverse(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!bill || !selected) return;
+    const info = {
+      originalId: bill.id,
+      returnVariant: selected.id,
+      returnQuantity: Number(qty),
+      expectedRefund: refund,
+      reason: reason.trim(),
+    };
+    const kind = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+      "value",
+    );
+    if (kind === "exchange") {
+      if (cart.length || exchange)
+        return tell("Finish or clear the current cart first.");
+      credit({
+        ...info,
+        currency: bill.currency,
+        amount: refund,
+        invoice: bill.number,
+      });
+      navigate("Register");
+    } else if (
+      confirm(
+        register?.manager
+          ? "Confirm return and record refund?"
+          : "Request manager approval?",
+      )
+    )
+      void commit({ ...info, kind: register?.manager ? "return" : "request" });
+  }
+  if (!register)
+    return (
+      <p role="status">
+        {message || "Opening register…"}{" "}
+        <button className="link" onClick={refresh}>
+          Retry
+        </button>
+      </p>
+    );
+  const results = register.items.filter((i) =>
+    [i.name, i.sku, i.barcode]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.toLowerCase().trim()),
+  );
+  const due = sums.total - (exchange?.amount || 0);
+  return (
+    <fieldset className="network pos" disabled={busy}>
+      <nav aria-label="Point of sale">
+        {pages
+          .filter((t) => t !== "Return requests" || register.manager)
+          .map((t) => (
+            <button
+              key={t}
+              aria-pressed={t === tab}
+              onClick={() => navigate(t)}
+            >
+              {t}
+              {t === "Return requests"
+                ? " (" + register.pending.length + ")"
+                : ""}
+            </button>
+          ))}
+        <button onClick={refresh}>Refresh</button>
+      </nav>
+      {!register.operating && <p>Sales are paused at this outlet.</p>}
+      {message && (
+        <div className="notice" role="status">
+          {message}
+        </div>
+      )}
+      {tab === "Register" && (
+        <div className="counter">
+          <section>
+            <h2>Find a product</h2>
+            <p>Scan a label or search by name, SKU or barcode.</p>
+            <form
+              className="scanRow"
+              onSubmit={(e) => {
+                e.preventDefault();
+                lookup(query);
+              }}
+            >
+              <input
+                aria-label="Scan or search"
+                ref={input}
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                placeholder="Scan or type a product code"
+                autoComplete="off"
+                autoFocus
+              />
+              <button>Add code</button>
+            </form>
+            <button className="link" onClick={() => scan(!camera)}>
+              {camera ? "Stop camera" : "Scan with camera"}
+            </button>
+            {camera && <Scanner read={lookup} close={() => scan(false)} />}
+            {label && (
+              <Label item={label} close={() => printLabel(undefined)} />
+            )}
+            {!results.length && (
+              <p>No matching products. Check the catalog and outlet.</p>
+            )}
+            {results.slice(0, 30).map((i) => (
+              <article className="line" key={i.id}>
+                <strong>{i.name}</strong>
+                <div className="row">
+                  <small>
+                    {i.sku} · {i.available} {i.unit} available
+                  </small>
+                  <b>{money(i.price, i.currency)}</b>
+                </div>
+                <div className="row">
+                  <button
+                    className="link"
+                    onClick={() => {
+                      printLabel(i);
+                      scan(false);
+                    }}
+                  >
+                    QR & barcode
+                  </button>
+                  <button
+                    disabled={!i.available || !register.operating}
+                    onClick={() => add(i)}
+                  >
+                    + Add
+                  </button>
+                </div>
+              </article>
+            ))}
+            {results.length > 30 && (
+              <small>
+                Showing the first 30 results. Refine your search to see more.
+              </small>
+            )}
+          </section>
+          <section className="cart">
+            <div className="row">
+              <h2>Current bill</h2>
+              <button
+                className="link"
+                onClick={() => {
+                  clear();
+                  tell("");
+                }}
+              >
+                Clear
+              </button>
+            </div>
+            {exchange && (
+              <p>
+                Exchange for invoice #{exchange.invoice} · Credit{" "}
+                {amount(exchange.amount)}
+              </p>
+            )}
+            {!cart.length && (
+              <p>Adding products here leaves stock unchanged.</p>
+            )}
+            <form onSubmit={checkout}>
+              {cart.map((l) => {
+                const i = register.items.find((i) => i.id === l.id);
+                return (
+                  <div key={l.id} className="line">
+                    <strong>{i?.name || "Unavailable"}</strong>
+                    <div className="row">
+                      <small>
+                        {i?.sku} · {amount(l.price)} / {i?.unit}
+                      </small>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() =>
+                          update(cart.filter((x) => x.id !== l.id))
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <div className="row">
+                      <input
+                        aria-label={"Quantity " + i?.sku}
+                        className="cartQty"
+                        type="number"
+                        min={fractional(i?.unit || "") ? 0.001 : 1}
+                        max={Math.min(i?.available || 0, 10000)}
+                        step={fractional(i?.unit || "") ? 0.001 : 1}
+                        required
+                        value={l.quantity || ""}
+                        onChange={(e) =>
+                          update(
+                            cart.map((x) =>
+                              x.id === l.id
+                                ? {
+                                    ...x,
+                                    quantity: Math.max(
+                                      0,
+                                      Math.min(
+                                        10000,
+                                        Number(e.target.value) || 0,
+                                      ),
+                                    ),
+                                  }
+                                : x,
+                            ),
+                          )
+                        }
+                      />
+                      <b>{amount(totals([l], 0, 0).total)}</b>
+                    </div>
+                  </div>
+                );
+              })}
+              {cart.length > 0 && (
+                <>
+                  <div className="rates">
+                    <label>
+                      Discount %
+                      <input
+                        type="number"
+                        value={discount}
+                        onChange={(e) => reduce(e.target.value)}
+                        min="0"
+                        max="100"
+                        step=".01"
+                        required
+                      />
+                    </label>
+                    <label>
+                      Tax %
+                      <input
+                        type="number"
+                        value={tax}
+                        onChange={(e) => levy(e.target.value)}
+                        min="0"
+                        max="100"
+                        step=".01"
+                        required
+                      />
+                    </label>
+                  </div>
+                  <div>
+                    <div className="row">
+                      Subtotal <span>{amount(sums.subtotal)}</span>
+                    </div>
+                    <div className="row">
+                      Discount <span>{amount(-sums.discount)}</span>
+                    </div>
+                    <div className="row">
+                      Tax <span>{amount(sums.tax)}</span>
+                    </div>
+                  </div>
+                  <div className="row due">
+                    {due < 0 ? "Refund due" : "Amount due"}
+                    <strong>{amount(Math.abs(due))}</strong>
+                  </div>
+                  <label>
+                    Recorded method
+                    <select name="payment">
+                      <option value="cash">Cash</option>
+                      <option value="card">Card</option>
+                      <option value="upi">UPI</option>
+                    </select>
+                  </label>
+                  <small>
+                    Records payment only. No money moves through StockWeave.
+                  </small>
+                  <label className="confirm">
+                    <input
+                      type="checkbox"
+                      required
+                      key={JSON.stringify([cart, tax, discount, exchange])}
+                    />
+                    I confirm this amount is settled.
+                  </label>
+                  <button
+                    disabled={
+                      !register.operating ||
+                      cart.some(
+                        (l) =>
+                          !register.items.some(
+                            (i) =>
+                              i.id === l.id &&
+                              i.price === l.price &&
+                              i.available >= l.quantity,
+                          ),
+                      )
+                    }
+                  >
+                    {exchange ? "Complete exchange" : "Complete sale"}
+                  </button>
+                  {cart.some(
+                    (l) =>
+                      !register.items.some(
+                        (i) =>
+                          i.id === l.id &&
+                          i.price === l.price &&
+                          i.available >= l.quantity,
+                      ),
+                  ) && <p>Check availability and re-add any repriced items.</p>}
+                </>
+              )}
+            </form>
+          </section>
+        </div>
+      )}
+      {tab === "Receipts" &&
+        (bill ? (
+          <section className="printPanel">
+            <div className="row noPrint">
+              <button
+                className="link"
+                onClick={() => {
+                  view(undefined);
+                  choose("");
+                  change("1");
+                  explain("");
+                }}
+              >
+                ← All receipts
+              </button>
+              <button onClick={() => window.print()}>Print / Save PDF</button>
+            </div>
+            <Invoice bill={bill} />
+            {!!selected && register.operating && (
+              <form className="noPrint" onSubmit={reverse}>
+                <h2>Return a product</h2>
+                <label>
+                  Original sale line
+                  <select
+                    value={selected.id}
+                    onChange={(e) => {
+                      choose(e.target.value);
+                      change("1");
+                    }}
+                  >
+                    {eligible.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.sku} · {l.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Quantity · {max} remaining
+                  <input
+                    type="number"
+                    min={fractional(selected.unit) ? 0.001 : 1}
+                    max={max}
+                    step={fractional(selected.unit) ? 0.001 : 1}
+                    required
+                    value={qty}
+                    onChange={(e) => change(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Reason
+                  <input
+                    required
+                    maxLength={200}
+                    value={reason}
+                    onChange={(e) => explain(e.target.value)}
+                  />
+                </label>
+                <strong>Refund · {money(refund, bill.currency)}</strong>
+                <div className="row">
+                  <button value="return">
+                    {register.manager ? "Record return" : "Request return"}
+                  </button>
+                  {register.manager && (
+                    <button value="exchange">Start exchange</button>
+                  )}
+                </div>
+                {register.manager &&
+                  bill.kind === "sale" &&
+                  !Object.keys(returned).length && (
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={!reason.trim()}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Void this entire sale and restore eligible stock? Use only if the goods never left the outlet.",
+                          )
+                        )
+                          void commit({
+                            kind: "cancel",
+                            originalId: bill.id,
+                            reason: reason.trim(),
+                          });
+                      }}
+                    >
+                      Cancel full sale
+                    </button>
+                  )}
+              </form>
+            )}
+          </section>
+        ) : (
+          <section>
+            <div className="row">
+              <h2>Daily sales</h2>
+              <input
+                aria-label="Business date"
+                type="date"
+                value={day || register.date}
+                onChange={(e) => {
+                  date(e.target.value);
+                  go(0);
+                  setHistory(undefined);
+                }}
+              />
+            </div>
+            {history?.summary.map((s) => (
+              <div className="daily" key={s.currency}>
+                {s.bills} bills · Charged {money(s.charged, s.currency)} ·
+                Refunded {money(s.refunded, s.currency)} · Net{" "}
+                {money(s.net, s.currency)}
+              </div>
+            ))}
+            {!history ? (
+              <p>Loading…</p>
+            ) : !history.count ? (
+              <p>No transactions for this date.</p>
+            ) : (
+              history.receipts.map((r) => (
+                <div className="row line" key={r.id}>
+                  <button
+                    className="link"
+                    onClick={() => {
+                      view(r);
+                      change("1");
+                      choose("");
+                      explain("");
+                    }}
+                  >
+                    Invoice #{r.number}
+                  </button>
+                  <span>
+                    {r.kind} · {r.cashier}
+                  </span>
+                  <b>{money(r.total, r.currency)}</b>
+                </div>
+              ))
+            )}
+            {history && history.count > 20 && (
+              <div className="row">
+                <button disabled={!page} onClick={() => go(page - 1)}>
+                  Previous
+                </button>
+                <button
+                  disabled={(page + 1) * 20 >= history.count}
+                  onClick={() => go(page + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </section>
+        ))}
+      {tab === "Return requests" && (
+        <section>
+          <h2>Pending returns</h2>
+          {!register.pending.length && <p>No requests awaiting review.</p>}
+          {register.pending.map((r) => (
+            <div key={r.id} className="line">
+              <strong>
+                Invoice #{r.invoice} · {r.sku} × {r.quantity} ·{" "}
+                {money(r.amount, r.currency)}
+              </strong>
+              <p>
+                {r.actor} · {r.reason}
+              </p>
+              <div className="row">
+                {["approve", "reject"].map((kind) => (
+                  <button
+                    key={kind}
+                    disabled={!register.operating}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          kind === "approve"
+                            ? "Confirm receipt of the goods and record the refund?"
+                            : "Reject this request?",
+                        )
+                      )
+                        void commit({ kind, reviewId: r.id });
+                    }}
+                  >
+                    {kind === "approve" ? "Approve and refund" : "Reject"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+    </fieldset>
+  );
+}
+function refundShare(
+  total: number,
+  quantity: number,
+  previous: number,
+  amount: number,
+) {
+  const part = (q: number) =>
+    rounded(total, Math.round(q * 1000), Math.round(quantity * 1000));
+  return (
+    part(Math.min(quantity, previous + Math.max(0, amount))) - part(previous)
+  );
+}
+export default function Pos({ org, sites, back, request }: Props) {
+  const outlets = sites.filter((s) => s.kind === "outlet");
+  const [site, select] = useState(outlets[0]?.id || "");
+  return (
+    <div className="point">
+      <div className="row">
+        <button className="link" onClick={back}>
+          ← Workspace
+        </button>
+        {site && (
+          <select
+            aria-label="Sales outlet"
+            value={site}
+            onChange={(e) => {
+              if (confirm("Switch outlets and clear the current cart?"))
+                select(e.target.value);
+            }}
+          >
+            {outlets.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {site ? (
+        <Counter key={site} site={site} org={org} request={request} />
+      ) : (
+        <section>
+          Add an outlet in Manage network or ask for an outlet assignment.
+        </section>
+      )}
+    </div>
+  );
+}

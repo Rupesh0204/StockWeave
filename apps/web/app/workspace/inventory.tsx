@@ -74,7 +74,7 @@ type Props = {
   back: () => void;
 };
 const labels: Record<string, string> = {
-  opening: "Opening stock",
+  opening: "Opening stock",sale:"Sale",cancel:"Sale reversal",return:"Customer return",
   receipt: "Receive stock",
   inspect: "Receive into quarantine",
   incoming: "Record inbound shipment",

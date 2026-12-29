@@ -1,0 +1,139 @@
+.point {
+  margin-top: 24px;
+  min-width: 0;
+}
+.pos {
+  margin-top: 18px;
+  min-width: 0;
+}
+.counter {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.counter section,
+.point select,
+.counter form,
+.pos .line {
+  min-width: 0;
+  max-width: 100%;
+}
+.counter article small {
+  margin: 6px 0;
+}
+.counter article button {
+  min-height: 38px;
+}
+.workspace .pos .scanRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 6px;
+}
+.pos .cartQty {
+  max-width: 106px;
+}
+.rates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pos .confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pos .confirm input {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--lagoon);
+}
+.pos .due,
+.pos .daily {
+  background: var(--deep);
+  color: var(--surface);
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.pos .daily {
+  margin: 18px 0;
+}
+.pos .paper {
+  max-width: 640px;
+  margin: 22px auto;
+  background: white;
+  color: #102e46;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pos .paper small {
+  display: block;
+  margin-top: 12px;
+}
+.pos .printPanel form {
+  max-width: 640px;
+  margin: auto;
+}
+.sticker {
+  text-align: center;
+}
+.sticker svg,
+.sticker canvas,
+.camera video {
+  margin: 10px auto;
+  max-width: 100%;
+  height: auto;
+}
+.camera video {
+  max-height: 320px;
+  border-radius: 12px;
+}
+.pos .notice {
+  color: #943119;
+  background: #fff6ed;
+}
+@media (max-width: 800px) {
+  .counter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .pos .paper {
+    padding: 14px;
+  }
+  .point select {
+    max-width: 100%;
+  }
+}
+@media print {
+  body:has(.printPanel) {
+    background: white;
+  }
+  body:has(.printPanel) * {
+    visibility: hidden;
+  }
+  body:has(.printPanel) .paper,
+  body:has(.printPanel) .paper * {
+    visibility: visible;
+  }
+  body:has(.printPanel) .paper {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  body:has(.printPanel) .line {
+    break-inside: avoid;
+  }
+  body:has(.printPanel) .noPrint {
+    display: none;
+  }
+}
