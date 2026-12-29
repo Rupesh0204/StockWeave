@@ -33,6 +33,9 @@ importers:
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       pnpm:
         specifier: 10.34.10
         version: 10.34.10

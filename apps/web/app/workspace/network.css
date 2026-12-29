@@ -1,0 +1,139 @@
+.networkSummary {
+  margin: 24px 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.networkSummary div {
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  padding: 20px;
+  color: #526563;
+  font-size: 14px;
+}
+.networkSummary strong {
+  font-size: 32px;
+  color: var(--deep);
+  letter-spacing: -0.04em;
+}
+.networkSummary div:first-child {
+  background: var(--deep);
+  color: #c6ece0;
+}
+.networkSummary div:first-child strong {
+  color: white;
+}
+.network nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.network nav button {
+  background: transparent;
+  color: var(--deep);
+  padding: 10px 14px;
+}
+.network nav button[aria-pressed="true"] {
+  background: var(--lagoon);
+  color: white;
+}
+.network nav button:last-child {
+  margin-left: auto;
+}
+.workspace .networkForm {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+.networkForm button,
+.week {
+  grid-column: 1/-1;
+  justify-self: start;
+}
+.network .inlineForm {
+  display: flex;
+  gap: 14px;
+  align-items: end;
+  margin-block: 18px;
+}
+.inlineForm label,
+.inlineForm input[type="search"] {
+  flex: 1;
+  min-width: 0;
+}
+.site {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.8fr auto auto;
+  align-items: center;
+  gap: 16px;
+}
+.site small {
+  display: block;
+  font-size: 12px;
+}
+.badge {
+  color: #81501e;
+  background: #fff0db;
+  border-radius: 30px;
+  text-transform: capitalize;
+  padding: 5px 12px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.badge.operating {
+  color: #006452;
+  background: #dcf5e9;
+}
+.week label {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 18px;
+  align-items: center;
+  min-height: 44px;
+}
+.week input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--lagoon);
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .networkSummary,
+  .workspace .networkForm,
+  .site {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .networkSummary div {
+    padding: 14px;
+  }
+  .network nav button:last-child {
+    margin: 0;
+  }
+  .network .inlineForm {
+    flex-wrap: wrap;
+  }
+  .inlineForm input[type="search"] {
+    flex-basis: 100%;
+  }
+  .badge {
+    justify-self: start;
+  }
+}
+@media (max-width: 520px) {
+  .workspace .networkForm {
+    grid-template-columns: 1fr;
+  }
+  .network .inlineForm {
+    display: grid;
+    grid-template-columns: 100%;
+  }
+  .site {
+    font-size: 14px;
+  }
+  .network nav button {
+    font-size: 14px;
+    padding: 8px;
+  }
+}

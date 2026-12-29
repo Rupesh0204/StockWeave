@@ -20,8 +20,16 @@ export function connect(url: string) {
   return {
     close: () => client.end(),
     async account(actor: string, action: string, data: object) {
-      const [row] =
-        await client`select bia.account(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`;
+      const [row] = [
+        "network",
+        "region",
+        "settings",
+        "location",
+        "route",
+        "unlink",
+      ].includes(action)
+        ? await client`select bia.network(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`
+        : await client`select bia.account(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`;
       return row.result;
     },
     async healthy() {

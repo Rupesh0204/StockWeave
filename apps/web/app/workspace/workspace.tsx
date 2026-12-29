@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { browser } from "../../lib/browser";
+import Network from "./network";
+import "./network.css";
 import Brand from "../brand";
 type Named = { id: string; name: string };
 type Staff = Named & {
@@ -116,6 +118,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [network, showNetwork] = useState(false);
   const [team, setTeam] = useState<Team>();
   const [org, select] = useState("");
   const [email, setEmail] = useState("");
@@ -146,8 +149,8 @@ export default function Workspace({ api }: { api: string }) {
           (
             {
               403: "Access denied. Check your membership or invitation.",
-              409: "This person is already invited or a member.",
-              422: "Check your entries and the role’s assigned region or location.",
+              409: "This entry already exists. Check the name or membership.",
+              422: "Check your entries, time zone and location assignments. Routes need two different sites.",
             } as Record<number, string>
           )[response.status] || "Could not load your account. Try again.",
         );
@@ -265,6 +268,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showNetwork(false);
                   select(e.target.value);
                 }}
               >
@@ -276,162 +280,196 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          <div className="columns">
-            <div>
-              {info.invitations.map((i) => (
-                <section key={i.id}>
-                  <h2>{i.name}</h2>
-                  <p>You’re invited as {human(i.role)}.</p>
-                  <button onClick={() => act("accept", { invitationId: i.id })}>
-                    Accept invitation
+          {team?.members && current && network ? (
+            <Network
+              key={org}
+              org={org}
+              request={request}
+              refresh={() => reload((v) => v + 1)}
+              team={() => showNetwork(false)}
+            />
+          ) : (
+            <>
+              {" "}
+              {team?.members && current && (
+                <div className="row mt-5">
+                  <button
+                    onClick={() => {
+                      tell("");
+                      showNetwork(true);
+                    }}
+                  >
+                    Manage network →
                   </button>
-                </section>
-              ))}
-              {!org && (
-                <section>
-                  <h2>Join a team</h2>
-                  <p>
-                    Invitations sent to {email} appear here. Ask your
-                    administrator to invite that address or start your own
-                    organization.
-                  </p>
-                </section>
+                  <small>Regions, locations, supply routes and settings</small>
+                </div>
               )}
-              {team && (
-                <>
-                  <section>
-                    <h2>Location access</h2>
-                    <p>Your role · {human(team.role)}</p>
-                    {team.locations.map((l) => (
-                      <div className="row line" key={l.id}>
-                        {l.name}
-                        <small>{human(l.kind)}</small>
-                      </div>
-                    ))}
-                    {!team.locations.length && (
-                      <p>No locations assigned yet.</p>
-                    )}
-                  </section>
-                  {team.members && (
-                    <>
-                      <section>
-                        <h2>Invite an employee</h2>
-                        <p>
-                          Invitations appear in the employee’s account for seven
-                          days. No email is sent.
-                        </p>
-                        <form
-                          onSubmit={submit("invite", { organizationId: org })}
-                        >
-                          <label>
-                            Work email
-                            <input name="email" required type="email" />
-                          </label>
-                          <RoleFields team={team} />
-                          <button>Create invitation</button>
-                        </form>
-                        {team.pending?.map((i) => (
-                          <div key={i.id} className="row line">
-                            {i.email} · {human(i.role)}
-                            <button
-                              className="link"
-                              onClick={() =>
-                                act("revoke", {
-                                  organizationId: org,
-                                  invitationId: i.id,
-                                })
-                              }
-                            >
-                              Revoke
-                            </button>
-                          </div>
-                        ))}
-                      </section>
-                      <section>
-                        <h2>Team members</h2>
-                        {team.members.map((m) => (
-                          <div className="line" key={m.id}>
-                            <strong>{m.name}</strong> · {human(m.role)}{" "}
-                            {!m.active && "· Disabled"}
-                            {m.role !== "owner" &&
-                              (team.role === "owner" || m.role !== "admin") && (
-                                <details>
-                                  <summary>Manage access</summary>
-                                  <form
-                                    onSubmit={submit("assign", {
-                                      organizationId: org,
-                                      userId: m.id,
-                                    })}
-                                  >
-                                    <RoleFields team={team} member={m} />
-                                    <button>Save role</button>
-                                  </form>
-                                  <button
-                                    className="link"
-                                    onClick={() => {
-                                      if (
-                                        !m.active ||
-                                        confirm(
-                                          "Disable this membership and cancel their outstanding invitations?",
-                                        )
-                                      )
-                                        void act(
-                                          m.active ? "disable" : "enable",
-                                          { organizationId: org, userId: m.id },
-                                        );
-                                    }}
-                                  >
-                                    {m.active
-                                      ? "Disable access"
-                                      : "Restore access"}
-                                  </button>
-                                </details>
-                              )}
-                          </div>
-                        ))}
-                      </section>
-                    </>
-                  )}
-                  {team.history && (
+              <div className="columns">
+                <div>
+                  {info.invitations.map((i) => (
+                    <section key={i.id}>
+                      <h2>{i.name}</h2>
+                      <p>You’re invited as {human(i.role)}.</p>
+                      <button
+                        onClick={() => act("accept", { invitationId: i.id })}
+                      >
+                        Accept invitation
+                      </button>
+                    </section>
+                  ))}
+                  {!org && (
                     <section>
-                      <Activity items={team.history} />
+                      <h2>Join a team</h2>
+                      <p>
+                        Invitations sent to {email} appear here. Ask your
+                        administrator to invite that address or start your own
+                        organization.
+                      </p>
                     </section>
                   )}
-                </>
-              )}
-            </div>
-            <div>
-              <section>
-                <h2>My profile</h2>
-                <p>{email}</p>
-                <form onSubmit={submit("profile")}>
-                  <label>
-                    Display name
-                    <input
-                      key={info.name}
-                      required
-                      maxLength={100}
-                      defaultValue={info.name}
-                      name="name"
-                    />
-                  </label>
-                  <button>Save profile</button>
-                </form>
-                <a href="/forgot-password">Reset password</a>
-                <Activity items={info.history} />
-              </section>
-              <section>
-                <h2>Create organization</h2>
-                <form onSubmit={submit("create")}>
-                  <label>
-                    Organization name
-                    <input name="name" maxLength={100} required />
-                  </label>
-                  <button>Create workspace</button>
-                </form>
-              </section>
-            </div>
-          </div>
+                  {team && (
+                    <>
+                      <section>
+                        <h2>Location access</h2>
+                        <p>Your role · {human(team.role)}</p>
+                        {team.locations.map((l) => (
+                          <div className="row line" key={l.id}>
+                            {l.name}
+                            <small>{human(l.kind)}</small>
+                          </div>
+                        ))}
+                        {!team.locations.length && (
+                          <p>No locations assigned yet.</p>
+                        )}
+                      </section>
+                      {team.members && (
+                        <>
+                          <section>
+                            <h2>Invite an employee</h2>
+                            <p>
+                              Invitations appear in the employee’s account for
+                              seven days. No email is sent.
+                            </p>
+                            <form
+                              onSubmit={submit("invite", {
+                                organizationId: org,
+                              })}
+                            >
+                              <label>
+                                Work email
+                                <input name="email" required type="email" />
+                              </label>
+                              <RoleFields team={team} />
+                              <button>Create invitation</button>
+                            </form>
+                            {team.pending?.map((i) => (
+                              <div key={i.id} className="row line">
+                                {i.email} · {human(i.role)}
+                                <button
+                                  className="link"
+                                  onClick={() =>
+                                    act("revoke", {
+                                      organizationId: org,
+                                      invitationId: i.id,
+                                    })
+                                  }
+                                >
+                                  Revoke
+                                </button>
+                              </div>
+                            ))}
+                          </section>
+                          <section>
+                            <h2>Team members</h2>
+                            {team.members.map((m) => (
+                              <div className="line" key={m.id}>
+                                <strong>{m.name}</strong> · {human(m.role)}{" "}
+                                {!m.active && "· Disabled"}
+                                {m.role !== "owner" &&
+                                  (team.role === "owner" ||
+                                    m.role !== "admin") && (
+                                    <details>
+                                      <summary>Manage access</summary>
+                                      <form
+                                        onSubmit={submit("assign", {
+                                          organizationId: org,
+                                          userId: m.id,
+                                        })}
+                                      >
+                                        <RoleFields team={team} member={m} />
+                                        <button>Save role</button>
+                                      </form>
+                                      <button
+                                        className="link"
+                                        onClick={() => {
+                                          if (
+                                            !m.active ||
+                                            confirm(
+                                              "Disable this membership and cancel their outstanding invitations?",
+                                            )
+                                          )
+                                            void act(
+                                              m.active ? "disable" : "enable",
+                                              {
+                                                organizationId: org,
+                                                userId: m.id,
+                                              },
+                                            );
+                                        }}
+                                      >
+                                        {m.active
+                                          ? "Disable access"
+                                          : "Restore access"}
+                                      </button>
+                                    </details>
+                                  )}
+                              </div>
+                            ))}
+                          </section>
+                        </>
+                      )}
+                      {team.history && (
+                        <section>
+                          <Activity items={team.history} />
+                        </section>
+                      )}
+                    </>
+                  )}
+                </div>
+                <div>
+                  <section>
+                    <h2>My profile</h2>
+                    <p>{email}</p>
+                    <form onSubmit={submit("profile")}>
+                      <label>
+                        Display name
+                        <input
+                          key={info.name}
+                          required
+                          maxLength={100}
+                          defaultValue={info.name}
+                          name="name"
+                        />
+                      </label>
+                      <button>Save profile</button>
+                    </form>
+                    <a href="/forgot-password">Reset password</a>
+                    <Activity items={info.history} />
+                  </section>
+                  <section>
+                    <h2>Create organization</h2>
+                    <form onSubmit={submit("create")}>
+                      <label>
+                        Organization name
+                        <input name="name" maxLength={100} required />
+                      </label>
+                      <button>Create workspace</button>
+                    </form>
+                  </section>
+                </div>
+              </div>
+            </>
+          )}{" "}
         </fieldset>
       )}
       <footer>

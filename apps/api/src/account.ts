@@ -1,3 +1,4 @@
+import { networkActions } from "./network.js";
 import { Router, json } from "express";
 import { z } from "zod";
 export type AccountStore = {
@@ -20,6 +21,7 @@ const scope = {
   locationId: z.uuid().optional(),
 };
 const actions = {
+  ...networkActions,
   overview: z.strictObject({}),
   profile: z.strictObject({ name }),
   create: z.strictObject({ name }),
