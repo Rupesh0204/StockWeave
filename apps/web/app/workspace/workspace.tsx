@@ -1,4 +1,6 @@
 "use client";
+import Catalog from "./catalog";
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { browser } from "../../lib/browser";
 import Network from "./network";
@@ -118,6 +120,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [catalog, showCatalog] = useState(false);
   const [network, showNetwork] = useState(false);
   const [team, setTeam] = useState<Team>();
   const [org, select] = useState("");
@@ -144,6 +147,29 @@ export default function Workspace({ api }: { api: string }) {
         cache: "no-store",
       });
       if (response.status === 401) location.replace("/login");
+      if (
+        !response.ok &&
+        [
+          "category",
+          "catalog",
+          "saveProduct",
+          "productStatus",
+          "importProducts",
+        ].includes(action)
+      ) {
+        const code = (await response.json()).error?.code;
+        throw Error(
+          code === "STALE_PRODUCT"
+            ? "Product changed. Return to the workspace and reopen the catalog."
+            : response.status === 409
+              ? "Duplicate SKU, barcode or category. No changes saved."
+              : response.status === 403
+                ? "You no longer have permission for this action."
+                : response.status === 422
+                  ? "Check names, SKU format, variant count and prices."
+                  : "Catalog unavailable. Please try again.",
+        );
+      }
       if (!response.ok)
         throw Error(
           (
@@ -268,6 +294,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showCatalog(false);
                   showNetwork(false);
                   select(e.target.value);
                 }}
@@ -280,7 +307,17 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team?.members && current && network ? (
+          {team && current && catalog ? (
+            <Catalog
+              key={org}
+              org={org}
+              request={request}
+              back={() => {
+                showCatalog(false);
+                reload((v) => v + 1);
+              }}
+            />
+          ) : team?.members && current && network ? (
             <Network
               key={org}
               org={org}
@@ -290,7 +327,19 @@ export default function Workspace({ api }: { api: string }) {
             />
           ) : (
             <>
-              {" "}
+              {team && current && (
+                <div className="row mt-5">
+                  <button
+                    onClick={() => {
+                      tell("");
+                      showCatalog(true);
+                    }}
+                  >
+                    Product catalog →
+                  </button>
+                  <small>Products, variants and prices</small>
+                </div>
+              )}
               {team?.members && current && (
                 <div className="row mt-5">
                   <button

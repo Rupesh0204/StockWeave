@@ -1,3 +1,4 @@
+import { catalogActions } from "./catalog.js";
 import { networkActions } from "./network.js";
 import { Router, json } from "express";
 import { z } from "zod";
@@ -22,6 +23,7 @@ const scope = {
 };
 const actions = {
   ...networkActions,
+  ...catalogActions,
   overview: z.strictObject({}),
   profile: z.strictObject({ name }),
   create: z.strictObject({ name }),
@@ -36,6 +38,7 @@ const actions = {
 export const accountActions = Object.keys(actions);
 export function accountRouter(db?: Partial<AccountStore>) {
   const router = Router();
+  router.use(["/saveProduct", "/importProducts"], json({ limit: "256kb" }));
   router.use(json({ limit: "8kb" }));
   router.post("/:action", async (req, res, next) => {
     const fail = (status: number, code: string) => {
@@ -53,6 +56,7 @@ export function accountRouter(db?: Partial<AccountStore>) {
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code === "42501") return fail(403, "ACCESS_DENIED");
+      if (code === "P0002") return fail(409, "STALE_PRODUCT");
       if (code === "23505") return fail(409, "ALREADY_EXISTS");
       if (code?.startsWith("23") || code === "22P02")
         return fail(422, "INVALID_SCOPE");

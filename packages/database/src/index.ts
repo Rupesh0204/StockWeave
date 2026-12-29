@@ -1,3 +1,10 @@
+const catalogOperations = new Set([
+  "catalog",
+  "category",
+  "saveProduct",
+  "productStatus",
+  "importProducts",
+]);
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
@@ -20,16 +27,18 @@ export function connect(url: string) {
   return {
     close: () => client.end(),
     async account(actor: string, action: string, data: object) {
-      const [row] = [
-        "network",
-        "region",
-        "settings",
-        "location",
-        "route",
-        "unlink",
-      ].includes(action)
-        ? await client`select bia.network(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`
-        : await client`select bia.account(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`;
+      const [row] = catalogOperations.has(action)
+        ? await client`select bia.catalog(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`
+        : [
+              "network",
+              "region",
+              "settings",
+              "location",
+              "route",
+              "unlink",
+            ].includes(action)
+          ? await client`select bia.network(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`
+          : await client`select bia.account(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`;
       return row.result;
     },
     async healthy() {

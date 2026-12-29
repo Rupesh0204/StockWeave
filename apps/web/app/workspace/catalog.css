@@ -1,0 +1,114 @@
+.catalog {
+  margin-top: 24px;
+  min-width: 0;
+}
+.catalog nav button:first-child {
+  margin-right: auto;
+}
+.catalog nav button:last-child {
+  margin-left: 0;
+}
+.catalog section h2 {
+  font-size: 26px;
+  font-family: var(--display);
+  font-weight: 400;
+}
+.catalog .fields,
+.catalog .filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.catalog .filters {
+  grid-template-columns: minmax(250px, 2fr) 1fr auto;
+  margin: 22px 0;
+}
+.catalog .variant {
+  padding: 18px;
+  background: #f4f7f5;
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+}
+.catalog .variant .fields {
+  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.catalog .productTitle,
+.catalog .removePhoto {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.catalog input[type="checkbox"] {
+  min-height: 18px;
+  width: 18px;
+  margin: 0;
+  accent-color: var(--lagoon);
+}
+.catalog input[type="file"] {
+  cursor: pointer;
+}
+.catalog input[type="file"]::file-selector-button {
+  font-weight: bold;
+  color: var(--lagoon);
+  margin-right: 10px;
+}
+.productTitle small {
+  display: block;
+  margin-top: 4px;
+}
+.catalog .productPhoto {
+  background: #dbf1ea;
+  display: grid;
+  place-items: center;
+  color: #075f56;
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border-radius: 12px;
+  object-fit: cover;
+  font-weight: 700;
+}
+.catalog summary {
+  color: var(--lagoon);
+  cursor: pointer;
+}
+.catalog .notice {
+  padding: 14px 22px;
+  color: #164343;
+}
+.catalog .line {
+  min-width: 0;
+}
+@media (max-width: 840px) {
+  .catalog .variant .fields,
+  .catalog .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .catalog .filters input {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 540px) {
+  .catalog .variant .fields,
+  .catalog .fields,
+  .catalog .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog .variant {
+    padding: 12px;
+  }
+  .catalog label {
+    min-width: 0;
+  }
+  .catalog nav button:first-child {
+    margin-right: 0;
+  }
+  .catalog input {
+    font-size: 16px;
+  }
+}
