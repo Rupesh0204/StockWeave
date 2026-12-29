@@ -1,0 +1,27 @@
+{
+  "name": "stockweave",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "test": "turbo test",
+    "lint": "eslint apps packages",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.ts\"",
+    "db:migrate": "pnpm --filter @stockweave/database migrate",
+    "db:seed": "pnpm --filter @stockweave/database seed"
+  },
+  "dependencies": {
+    "@types/node": "latest",
+    "eslint": "latest",
+    "prettier": "latest",
+    "tsx": "latest",
+    "turbo": "latest",
+    "typescript-eslint": "latest",
+    "vitest": "latest"
+  },
+  "packageManager": "pnpm@10.34.10",
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

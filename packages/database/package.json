@@ -1,0 +1,19 @@
+{
+  "name": "@stockweave/database",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "tsx src/manage.ts migrate",
+    "seed": "tsx src/manage.ts seed",
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "drizzle-orm": "latest",
+    "postgres": "latest",
+    "dotenv": "latest",
+    "@electric-sql/pglite": "latest",
+    "@electric-sql/pglite-postgis": "latest"
+  },
+  "exports": "./src/index.ts"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@stockweave/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@stockweave/database": "workspace:*",
+    "@types/express": "latest",
+    "@types/swagger-ui-express": "latest",
+    "dotenv": "latest",
+    "express": "latest",
+    "pino-http": "latest",
+    "swagger-ui-express": "latest",
+    "zod": "latest"
+  }
+}

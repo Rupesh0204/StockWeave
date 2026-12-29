@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@theme inline {
+  --color-background: white;
+  --color-foreground: var(--color-slate-950);
+  --color-primary: var(--color-teal-800);
+  --color-primary-foreground: white;
+  --color-border: var(--color-slate-200);
+}
