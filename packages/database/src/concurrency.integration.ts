@@ -1,0 +1,103 @@
+import { drizzle } from "drizzle-orm/postgres-js";
+import { dispatch } from "./index.ts";
+// Opt-in native test. Starts its own disposable PostgreSQL cluster, never uses DATABASE_URL.
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:net";
+import assert from "node:assert/strict";
+import postgres from "postgres";
+import { fixture, move, org, scope } from "./stock-fixture.ts";
+const bin = process.env.PG_BIN || "";
+const server = createServer();
+await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+const addr = server.address();
+if (!addr || typeof addr === "string") throw Error();
+const port = addr.port;
+const root = mkdtempSync(join(tmpdir(), "stockweave-"));
+const data = join(root, "testcluster"),
+  password = randomBytes(26).toString("hex"),
+  pw = join(root, "pw");
+function run(tool: string, args: string[]) {
+  execFileSync(
+    join(bin, tool + (process.platform === "win32" ? ".exe" : "")),
+    args,
+    { windowsHide: true, stdio: ["ignore", "ignore", "inherit"] },
+  );
+}
+const sql = postgres({
+  host: "127.0.0.1",
+  database: "postgres",
+  username: "tester",
+  password,
+  port,
+  prepare: false,
+  max: 5,
+  connect_timeout: 4,
+});
+let running = false;
+try {
+  writeFileSync(pw, password, { mode: 0o600 });
+  run("initdb", [
+    "-D",
+    data,
+    "-U",
+    "tester",
+    "-A",
+    "scram-sha-256",
+    "--pwfile=" + pw,
+    "--no-locale",
+    "-E",
+    "UTF8",
+  ]);
+  server.close();
+  run("pg_ctl", [
+    "-D",
+    data,
+    "-l",
+    join(root, "pg.log"),
+    "-o",
+    "-h 127.0.0.1 -p " + port,
+    "-w",
+    "start",
+  ]);
+  running = true;
+  await sql.unsafe(fixture(false));
+  drizzle(sql);
+
+  for (const action of ["workspace", "catalog"]) {
+    const result = await dispatch(sql, org, action, scope);
+    assert.ok(result && typeof result === "object");
+  }
+  await dispatch(sql, org, "region", { ...scope, name: "North" });
+  const apply = (input: object) => dispatch(sql, org, "stockMove", input);
+  const opening = move("opening", 1, { batch: "X" });
+  const repeated = await Promise.all([apply(opening), apply(opening)]);
+  assert.deepEqual(repeated[0], repeated[1]);
+  const read = () => dispatch(sql, org, "inventory", scope);
+  const lotId = (await read()).lots[0].id;
+  const results = await Promise.allSettled([
+    apply(move("issue", 1, { lotId })),
+    apply(move("issue", 1, { lotId })),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(
+    results.find((r) => r.status === "rejected")?.reason.code,
+    "P6007",
+  );
+  assert.equal((await read()).lots[0].available, 0);
+  assert.equal(
+    (await sql`select count(*)::int as total from bia.stock_events`)[0].total,
+    2,
+  );
+  console.log(
+    "Concurrent duplicate receipt posted once. One final-unit issue succeeded and one was rejected.",
+  );
+} finally {
+  if (server.listening) server.close();
+  await sql.end();
+  if (running) run("pg_ctl", ["-D", data, "-m", "fast", "-w", "stop"]);
+  rmSync(root, { recursive: true, force: true });
+}

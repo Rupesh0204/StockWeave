@@ -1,4 +1,5 @@
 "use client";
+import Inventory from "./inventory";
 import Catalog from "./catalog";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -120,6 +121,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [inventory, showInventory] = useState(false);
   const [catalog, showCatalog] = useState(false);
   const [network, showNetwork] = useState(false);
   const [team, setTeam] = useState<Team>();
@@ -146,6 +148,31 @@ export default function Workspace({ api }: { api: string }) {
         body: JSON.stringify(data),
         cache: "no-store",
       });
+      if (
+        !response.ok &&
+        ["inventory", "stockHistory", "stockCheck", "stockMove"].includes(
+          action,
+        )
+      ) {
+        const code = (await response.json()).error?.code;
+        const errors: Record<string, string> = {
+          KEY_REUSED: "This request was already used for another change.",
+          SITE_INACTIVE: "This location is paused or closed.",
+          STALE: "The balance or review changed. Refresh and try again.",
+          ALREADY_OPEN: "This batch already exists. Use Receive stock.",
+          EXPIRY_CONFLICT: "The expiry must match the existing batch.",
+          EXPIRED: "Expired stock cannot be allocated.",
+          INSUFFICIENT: "Insufficient stock in the selected condition.",
+          ACCESS_DENIED: "This action is outside your access.",
+          INVALID_INPUT: "Check the quantity, batch and reason.",
+          INVALID_SCOPE:
+            "Check the expiry date and quantity. Only kg and litre allow fractional amounts.",
+        };
+        if (response.status !== 401)
+          throw Error(
+            errors[code] || "Inventory is unavailable. Retry the same request.",
+          );
+      }
       if (response.status === 401) location.replace("/login");
       if (
         !response.ok &&
@@ -159,15 +186,17 @@ export default function Workspace({ api }: { api: string }) {
       ) {
         const code = (await response.json()).error?.code;
         throw Error(
-          code === "STALE_PRODUCT"
-            ? "Product changed. Return to the workspace and reopen the catalog."
-            : response.status === 409
-              ? "Duplicate SKU, barcode or category. No changes saved."
-              : response.status === 403
-                ? "You no longer have permission for this action."
-                : response.status === 422
-                  ? "Check names, SKU format, variant count and prices."
-                  : "Catalog unavailable. Please try again.",
+          code === "UNIT_IN_USE"
+            ? "This product already has inventory. Keep its original unit."
+            : code === "STALE_PRODUCT"
+              ? "Product changed. Return to the workspace and reopen the catalog."
+              : response.status === 409
+                ? "Duplicate SKU, barcode or category. No changes saved."
+                : response.status === 403
+                  ? "You no longer have permission for this action."
+                  : response.status === 422
+                    ? "Check names, SKU format, variant count and prices."
+                    : "Catalog unavailable. Please try again.",
         );
       }
       if (!response.ok)
@@ -294,6 +323,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showInventory(false);
                   showCatalog(false);
                   showNetwork(false);
                   select(e.target.value);
@@ -307,7 +337,15 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && catalog ? (
+          {team && current && inventory ? (
+            <Inventory
+              key={org}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => showInventory(false)}
+            />
+          ) : team && current && catalog ? (
             <Catalog
               key={org}
               org={org}
@@ -327,6 +365,19 @@ export default function Workspace({ api }: { api: string }) {
             />
           ) : (
             <>
+              {team && current && (
+                <div className="row mt-5">
+                  <button
+                    onClick={() => {
+                      tell("");
+                      showInventory(true);
+                    }}
+                  >
+                    Inventory →
+                  </button>
+                  <small>Stock levels, receipts, batches and counts</small>
+                </div>
+              )}
               {team && current && (
                 <div className="row mt-5">
                   <button

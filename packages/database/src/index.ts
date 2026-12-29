@@ -26,21 +26,8 @@ export function connect(url: string) {
   const db = drizzle(client);
   return {
     close: () => client.end(),
-    async account(actor: string, action: string, data: object) {
-      const [row] = catalogOperations.has(action)
-        ? await client`select bia.catalog(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`
-        : [
-              "network",
-              "region",
-              "settings",
-              "location",
-              "route",
-              "unlink",
-            ].includes(action)
-          ? await client`select bia.network(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`
-          : await client`select bia.account(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`;
-      return row.result;
-    },
+    account: (actor: string, action: string, data: object) =>
+      dispatch(client, actor, action, data),
     async healthy() {
       const [row] = await db.execute(sql`select current_user='bia_runtime' and
 extensions.postgis_version() is not null and not exists(select 1 from bia.organizations) as ok`);
@@ -55,4 +42,33 @@ extensions.postgis_version() is not null and not exists(select 1 from bia.organi
       });
     },
   };
+}
+
+// Bind as text so postgres.js and Drizzle do not serialize the same JSON twice.
+export async function dispatch(
+  client: postgres.Sql,
+  actor: string,
+  action: string,
+  data: object,
+) {
+  const [row] = [
+    "inventory",
+    "stockMove",
+    "stockHistory",
+    "stockCheck",
+  ].includes(action)
+    ? await client`select bia.inventory(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`
+    : catalogOperations.has(action)
+      ? await client`select bia.catalog(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`
+      : [
+            "network",
+            "region",
+            "settings",
+            "location",
+            "route",
+            "unlink",
+          ].includes(action)
+        ? await client`select bia.network(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`
+        : await client`select bia.account(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
+  return row.result;
 }

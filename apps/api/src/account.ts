@@ -1,3 +1,4 @@
+import { inventoryActions, stockConflicts } from "./inventory.js";
 import { catalogActions } from "./catalog.js";
 import { networkActions } from "./network.js";
 import { Router, json } from "express";
@@ -24,6 +25,7 @@ const scope = {
 const actions = {
   ...networkActions,
   ...catalogActions,
+  ...inventoryActions,
   overview: z.strictObject({}),
   profile: z.strictObject({ name }),
   create: z.strictObject({ name }),
@@ -55,6 +57,7 @@ export function accountRouter(db?: Partial<AccountStore>) {
       res.json({ data: result });
     } catch (error) {
       const code = (error as { code?: string }).code;
+      if (code && stockConflicts[code]) return fail(409, stockConflicts[code]);
       if (code === "42501") return fail(403, "ACCESS_DENIED");
       if (code === "P0002") return fail(409, "STALE_PRODUCT");
       if (code === "23505") return fail(409, "ALREADY_EXISTS");
