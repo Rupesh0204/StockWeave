@@ -1,3 +1,6 @@
+import { accountRouter, accountActions, type AccountStore } from "./account.js";
+import cors from "cors";
+import { requireUser, identity, type AuthConfig } from "./auth.js";
 import express from "express";
 import { pinoHttp } from "pino-http";
 import swagger from "swagger-ui-express";
@@ -10,13 +13,25 @@ export const statusSchema = z.object({
 export type Status = z.infer<typeof statusSchema>;
 export function createApp(
   intelligence: string,
-  db?: { healthy(): Promise<boolean> },
+  auth: AuthConfig,
+  db?: Partial<AccountStore> & { healthy(): Promise<boolean> },
 ) {
   const app = express();
   app.disable("x-powered-by");
   app.use(
     pinoHttp({ redact: ["req.headers.authorization", "req.headers.cookie"] }),
   );
+  app.use(
+    cors({
+      origin: (origin, callback) => callback(null, origin === auth.frontend),
+      allowedHeaders: ["Authorization", "Content-Type"],
+      methods: ["GET", "POST", "OPTIONS"],
+    }),
+  );
+  app.get("/api/v1/auth/me", requireUser(auth.verify), (_req, res) => {
+    res.json({ data: res.locals.user });
+  });
+  app.use("/api/v1/account", requireUser(auth.verify), accountRouter(db));
   app.get("/health", async (_req, res) => {
     const [database, ai] = await Promise.all([
       db?.healthy().catch(() => false),
@@ -36,8 +51,53 @@ export function createApp(
     swagger.serve,
     swagger.setup({
       openapi: "3.1.0",
-      info: { title: "StockWeave — Impact Analyzer", version: "0.1.0" },
+      info: { title: "StockWeave — Your Business Impact Partner", version: "0.1.0" },
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+        },
+      },
       paths: {
+        "/api/v1/account/{action}": {
+          post: {
+            security: [{ bearerAuth: [] }],
+            parameters: [
+              {
+                in: "path",
+                name: "action",
+                required: true,
+                schema: { type: "string", enum: accountActions },
+              },
+            ],
+            requestBody: {
+              required: true,
+              content: { "application/json": { schema: { type: "object" } } },
+            },
+            responses: {
+              200: { description: "Scoped account result" },
+              403: { description: "Access denied" },
+              422: { description: "Invalid action parameters" },
+            },
+          },
+        },
+        "/api/v1/auth/me": {
+          get: {
+            summary: "Current authenticated user",
+            security: [{ bearerAuth: [] }],
+            responses: {
+              200: {
+                description: "Verified identity",
+                content: {
+                  "application/json": {
+                    schema: z.toJSONSchema(z.object({ data: identity })),
+                  },
+                },
+              },
+              401: { description: "Missing or invalid access token" },
+              503: { description: "Authentication service unavailable" },
+            },
+          },
+        },
         "/health": {
           get: {
             responses: {
@@ -56,6 +116,12 @@ export function createApp(
   );
   const handler: express.ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err);
+    if (err.type === "entity.parse.failed" || err.type === "entity.too.large") {
+      res
+        .status(err.status)
+        .json({ error: { code: "INVALID_BODY", requestId: req.id } });
+      return;
+    }
     req.log.error({ name: err.name }, "Request failed");
     res
       .status(500)

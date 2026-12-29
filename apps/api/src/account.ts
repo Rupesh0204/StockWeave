@@ -1,0 +1,61 @@
+import { Router, json } from "express";
+import { z } from "zod";
+export type AccountStore = {
+  account: (actor: string, action: string, data: object) => Promise<unknown>;
+};
+const org = { organizationId: z.uuid() };
+const member = { ...org, userId: z.uuid() };
+const name = z.string().trim().min(1).max(100);
+const scope = {
+  role: z.enum([
+    "admin",
+    "analyst",
+    "regional_manager",
+    "branch_manager",
+    "warehouse_manager",
+    "inventory_staff",
+    "cashier",
+  ]),
+  regionId: z.uuid().optional(),
+  locationId: z.uuid().optional(),
+};
+const actions = {
+  overview: z.strictObject({}),
+  profile: z.strictObject({ name }),
+  create: z.strictObject({ name }),
+  accept: z.strictObject({ invitationId: z.uuid() }),
+  workspace: z.strictObject(org),
+  invite: z.strictObject({ ...org, email: z.email().max(254), ...scope }),
+  revoke: z.strictObject({ ...org, invitationId: z.uuid() }),
+  assign: z.strictObject({ ...member, ...scope }),
+  enable: z.strictObject(member),
+  disable: z.strictObject(member),
+};
+export const accountActions = Object.keys(actions);
+export function accountRouter(db?: Partial<AccountStore>) {
+  const router = Router();
+  router.use(json({ limit: "8kb" }));
+  router.post("/:action", async (req, res, next) => {
+    const fail = (status: number, code: string) => {
+      res.status(status).json({ error: { code, requestId: req.id } });
+    };
+    if (!res.locals.user.emailVerified) return fail(403, "VERIFY_EMAIL");
+    if (!db?.account) return fail(503, "DATABASE_UNAVAILABLE");
+    const action = req.params.action;
+    if (!Object.hasOwn(actions, action)) return fail(404, "UNKNOWN_ACTION");
+    const input = actions[action as keyof typeof actions].safeParse(req.body);
+    if (!input.success) return fail(422, "INVALID_INPUT");
+    try {
+      const result = await db.account(res.locals.user.id, action, input.data);
+      res.json({ data: result });
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "42501") return fail(403, "ACCESS_DENIED");
+      if (code === "23505") return fail(409, "ALREADY_EXISTS");
+      if (code?.startsWith("23") || code === "22P02")
+        return fail(422, "INVALID_SCOPE");
+      next(error);
+    }
+  });
+  return router;
+}

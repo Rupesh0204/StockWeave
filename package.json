@@ -3,13 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "turbo dev",
+    "dev": "node scripts/dev.mjs",
     "build": "turbo build",
     "test": "turbo test",
     "lint": "eslint apps packages",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.ts\"",
     "db:migrate": "pnpm --filter @stockweave/database migrate",
-    "db:seed": "pnpm --filter @stockweave/database seed"
+    "db:seed": "pnpm --filter @stockweave/database seed",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@types/node": "latest",
@@ -22,6 +23,8 @@
   },
   "packageManager": "pnpm@10.34.10",
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "pnpm": "10.34.10",
     "typescript": "~6.0.3"
   }
 }

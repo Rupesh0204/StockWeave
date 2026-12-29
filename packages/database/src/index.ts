@@ -19,6 +19,11 @@ export function connect(url: string) {
   const db = drizzle(client);
   return {
     close: () => client.end(),
+    async account(actor: string, action: string, data: object) {
+      const [row] =
+        await client`select bia.account(${actor}::uuid,${action},${JSON.stringify(data)}::jsonb) as result`;
+      return row.result;
+    },
     async healthy() {
       const [row] = await db.execute(sql`select current_user='bia_runtime' and
 extensions.postgis_version() is not null and not exists(select 1 from bia.organizations) as ok`);

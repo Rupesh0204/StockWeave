@@ -9,8 +9,11 @@
   },
   "dependencies": {
     "@stockweave/database": "workspace:*",
+    "@supabase/supabase-js": "^2.121.0",
+    "@types/cors": "^2.8.19",
     "@types/express": "latest",
     "@types/swagger-ui-express": "latest",
+    "cors": "^2.8.6",
     "dotenv": "latest",
     "express": "latest",
     "pino-http": "latest",

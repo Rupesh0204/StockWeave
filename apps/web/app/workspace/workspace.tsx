@@ -1,0 +1,442 @@
+"use client";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { browser } from "../../lib/browser";
+import Brand from "../brand";
+type Named = { id: string; name: string };
+type Staff = Named & {
+  role: string;
+  active: boolean;
+  regionId?: string;
+  locationId?: string;
+};
+type Entry = { action: string; display_name?: string; happened_at: string };
+type Overview = {
+  name: string;
+  organizations: (Named & { role: string })[];
+  invitations: (Named & { role: string })[];
+  history: Entry[];
+};
+type Team = {
+  role: string;
+  regions?: Named[];
+  locations: (Named & { kind: string })[];
+  members?: Staff[];
+  pending?: { email: string; role: string; id: string; expires: string }[];
+  history?: Entry[];
+};
+const roles = [
+  "admin",
+  "regional_manager",
+  "branch_manager",
+  "warehouse_manager",
+  "cashier",
+  "inventory_staff",
+  "analyst",
+];
+const human = (text: string) => text.replaceAll("_", " ");
+function RoleFields({ team, member }: { team: Team; member?: Staff }) {
+  const [role, setRole] = useState(member?.role || "analyst");
+  const sites = team.locations.filter(
+    (l) =>
+      role === "inventory_staff" ||
+      (role === "warehouse_manager"
+        ? ["warehouse", "factory", "distribution_center"].includes(l.kind)
+        : l.kind === "outlet"),
+  );
+  return (
+    <>
+      <label>
+        Role
+        <select
+          name="role"
+          value={role}
+          onChange={(e) => setRole(e.target.value)}
+        >
+          {roles
+            .filter((r) => r !== "admin" || team.role === "owner")
+            .map((r) => (
+              <option key={r} value={r}>
+                {human(r)}
+              </option>
+            ))}
+        </select>
+      </label>
+      {role === "regional_manager" ? (
+        <label>
+          Region
+          <select
+            required
+            name="regionId"
+            defaultValue={member?.regionId || ""}
+          >
+            <option value="">Select region</option>
+            {team.regions?.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        !["analyst", "admin"].includes(role) && (
+          <label>
+            Location
+            <select
+              required
+              name="locationId"
+              defaultValue={member?.locationId || ""}
+            >
+              <option value="">Select location</option>
+              {sites.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      )}
+    </>
+  );
+}
+function Activity({ items }: { items: Entry[] }) {
+  return (
+    <details>
+      <summary>Recent activity</summary>
+      {items.map((item, i) => (
+        <div className="row line" key={i}>
+          <span>
+            {item.display_name} {human(item.action)}
+          </span>
+          <small>{new Date(item.happened_at).toLocaleString()}</small>
+        </div>
+      ))}
+    </details>
+  );
+}
+export default function Workspace({ api }: { api: string }) {
+  const [info, setInfo] = useState<Overview>();
+  const [team, setTeam] = useState<Team>();
+  const [org, select] = useState("");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, tell] = useState("");
+  const [revision, reload] = useState(0);
+  const request = useCallback(
+    async (action: string, data: object = {}) => {
+      const {
+        data: { session },
+      } = await browser().auth.getSession();
+      if (!session) {
+        location.replace("/login");
+        throw Error("Please sign in again.");
+      }
+      const response = await fetch(api + "/api/v1/account/" + action, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + session.access_token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+        cache: "no-store",
+      });
+      if (response.status === 401) location.replace("/login");
+      if (!response.ok)
+        throw Error(
+          (
+            {
+              403: "Access denied. Check your membership or invitation.",
+              409: "This person is already invited or a member.",
+              422: "Check your entries and the role’s assigned region or location.",
+            } as Record<number, string>
+          )[response.status] || "Could not load your account. Try again.",
+        );
+      return (await response.json()).data;
+    },
+    [api],
+  );
+  useEffect(() => {
+    const auth = browser().auth;
+    const {
+      data: { subscription },
+    } = auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") location.replace("/login");
+      if (session) setEmail(session.user.email || "");
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const overview: Overview = await request("overview");
+      if (!active) return;
+      setInfo(overview);
+      const selected =
+        overview.organizations.find((o) => o.id === org)?.id ||
+        overview.organizations[0]?.id ||
+        "";
+      if (selected !== org) {
+        select(selected);
+        return;
+      }
+      if (selected) {
+        const result = await request("workspace", { organizationId: selected });
+        if (active) setTeam(result);
+      }
+    }
+    load().catch((e) => {
+      if (active) {
+        setTeam(undefined);
+        tell(e.message);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [request, revision, org]);
+  async function act(action: string, data: object, form?: HTMLFormElement) {
+    setBusy(true);
+    tell("");
+    try {
+      const result = await request(action, data);
+      form?.reset();
+      if (action === "create" || action === "accept")
+        select(result.organizationId);
+      setTeam(undefined);
+      reload((v) => v + 1);
+      tell(
+        action === "invite"
+          ? "Invitation saved. Ask your colleague to sign in with that email within seven days."
+          : "Changes saved.",
+      );
+    } catch (e) {
+      tell((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function submit(action: string, extra: object = {}) {
+    return (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      void act(
+        action,
+        { ...Object.fromEntries(new FormData(e.currentTarget)), ...extra },
+        e.currentTarget,
+      );
+    };
+  }
+  async function logout() {
+    const { error } = await browser().auth.signOut({ scope: "local" });
+    if (error) tell(error.message);
+    else location.replace("/login");
+  }
+  const current = info?.organizations.find((o) => o.id === org);
+  return (
+    <main className="workspace">
+      <header className="row">
+        <Brand />
+        <button className="link" onClick={logout}>
+          Sign out
+        </button>
+      </header>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}{" "}
+          <button
+            className="link"
+            onClick={() => {
+              tell("");
+              reload((v) => v + 1);
+            }}
+          >
+            Refresh
+          </button>
+        </p>
+      )}
+      {!info ? (
+        !notice && <p>Loading your workspace…</p>
+      ) : (
+        <fieldset disabled={busy}>
+          <div className="row">
+            <h1>{current?.name || "Your workspace"}</h1>
+            {info.organizations.length > 1 && (
+              <select
+                aria-label="Organization"
+                value={org}
+                onChange={(e) => {
+                  setTeam(undefined);
+                  select(e.target.value);
+                }}
+              >
+                {info.organizations.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="columns">
+            <div>
+              {info.invitations.map((i) => (
+                <section key={i.id}>
+                  <h2>{i.name}</h2>
+                  <p>You’re invited as {human(i.role)}.</p>
+                  <button onClick={() => act("accept", { invitationId: i.id })}>
+                    Accept invitation
+                  </button>
+                </section>
+              ))}
+              {!org && (
+                <section>
+                  <h2>Join a team</h2>
+                  <p>
+                    Invitations sent to {email} appear here. Ask your
+                    administrator to invite that address or start your own
+                    organization.
+                  </p>
+                </section>
+              )}
+              {team && (
+                <>
+                  <section>
+                    <h2>Location access</h2>
+                    <p>Your role · {human(team.role)}</p>
+                    {team.locations.map((l) => (
+                      <div className="row line" key={l.id}>
+                        {l.name}
+                        <small>{human(l.kind)}</small>
+                      </div>
+                    ))}
+                    {!team.locations.length && (
+                      <p>No locations assigned yet.</p>
+                    )}
+                  </section>
+                  {team.members && (
+                    <>
+                      <section>
+                        <h2>Invite an employee</h2>
+                        <p>
+                          Invitations appear in the employee’s account for seven
+                          days. No email is sent.
+                        </p>
+                        <form
+                          onSubmit={submit("invite", { organizationId: org })}
+                        >
+                          <label>
+                            Work email
+                            <input name="email" required type="email" />
+                          </label>
+                          <RoleFields team={team} />
+                          <button>Create invitation</button>
+                        </form>
+                        {team.pending?.map((i) => (
+                          <div key={i.id} className="row line">
+                            {i.email} · {human(i.role)}
+                            <button
+                              className="link"
+                              onClick={() =>
+                                act("revoke", {
+                                  organizationId: org,
+                                  invitationId: i.id,
+                                })
+                              }
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </section>
+                      <section>
+                        <h2>Team members</h2>
+                        {team.members.map((m) => (
+                          <div className="line" key={m.id}>
+                            <strong>{m.name}</strong> · {human(m.role)}{" "}
+                            {!m.active && "· Disabled"}
+                            {m.role !== "owner" &&
+                              (team.role === "owner" || m.role !== "admin") && (
+                                <details>
+                                  <summary>Manage access</summary>
+                                  <form
+                                    onSubmit={submit("assign", {
+                                      organizationId: org,
+                                      userId: m.id,
+                                    })}
+                                  >
+                                    <RoleFields team={team} member={m} />
+                                    <button>Save role</button>
+                                  </form>
+                                  <button
+                                    className="link"
+                                    onClick={() => {
+                                      if (
+                                        !m.active ||
+                                        confirm(
+                                          "Disable this membership and cancel their outstanding invitations?",
+                                        )
+                                      )
+                                        void act(
+                                          m.active ? "disable" : "enable",
+                                          { organizationId: org, userId: m.id },
+                                        );
+                                    }}
+                                  >
+                                    {m.active
+                                      ? "Disable access"
+                                      : "Restore access"}
+                                  </button>
+                                </details>
+                              )}
+                          </div>
+                        ))}
+                      </section>
+                    </>
+                  )}
+                  {team.history && (
+                    <section>
+                      <Activity items={team.history} />
+                    </section>
+                  )}
+                </>
+              )}
+            </div>
+            <div>
+              <section>
+                <h2>My profile</h2>
+                <p>{email}</p>
+                <form onSubmit={submit("profile")}>
+                  <label>
+                    Display name
+                    <input
+                      key={info.name}
+                      required
+                      maxLength={100}
+                      defaultValue={info.name}
+                      name="name"
+                    />
+                  </label>
+                  <button>Save profile</button>
+                </form>
+                <a href="/forgot-password">Reset password</a>
+                <Activity items={info.history} />
+              </section>
+              <section>
+                <h2>Create organization</h2>
+                <form onSubmit={submit("create")}>
+                  <label>
+                    Organization name
+                    <input name="name" maxLength={100} required />
+                  </label>
+                  <button>Create workspace</button>
+                </form>
+              </section>
+            </div>
+          </div>
+        </fieldset>
+      )}
+      <footer>
+        <small>StockWeave — Your Business Impact Partner</small>
+      </footer>
+    </main>
+  );
+}

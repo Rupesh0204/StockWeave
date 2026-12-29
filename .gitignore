@@ -13,3 +13,6 @@ __pycache__/
 *.tsbuildinfo
 *.log
 /packages/database/supabase-ca.crt
+test-results/
+playwright-report/
+apps/web/cache/

@@ -2,11 +2,15 @@ import { createApp } from "./app.ts";
 import { test, expect } from "vitest";
 import { once } from "node:events";
 test("database failure is visible without leaking details", async () => {
-  const server = createApp("http://127.0.0.1:1", {
-    healthy: async () => {
-      throw Error("private");
+  const server = createApp(
+    "http://127.0.0.1:1",
+    { frontend: "http://localhost:3000", verify: async () => null },
+    {
+      healthy: async () => {
+        throw Error("private");
+      },
     },
-  }).listen(0, "127.0.0.1");
+  ).listen(0, "127.0.0.1");
   try {
     await once(server, "listening");
     const address = server.address();
