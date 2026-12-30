@@ -28,6 +28,17 @@ const actions = {
   ...catalogActions,
   ...inventoryActions,
   ...posActions,
+  analytics: z
+    .strictObject({
+      ...org,
+      locationId: z.uuid().optional(),
+      from: z.iso.date(),
+      to: z.iso.date(),
+    })
+    .refine(
+      ({ from, to }) =>
+        from <= to && Date.parse(to) - Date.parse(from) <= 365 * 86400000,
+    ),
   overview: z.strictObject({}),
   profile: z.strictObject({ name }),
   create: z.strictObject({ name }),

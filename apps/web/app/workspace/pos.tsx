@@ -93,6 +93,15 @@ function Counter({
       active = false;
     };
   }, [org, site, tab, day, page, revision, request]);
+  const ready = !!register?.operating;
+  useEffect(() => {
+    if (
+      ready &&
+      tab === "Register" &&
+      window.matchMedia("(pointer: fine)").matches
+    )
+      input.current?.focus({ preventScroll: true });
+  }, [ready, tab]);
   function refresh() {
     setHistory(undefined);
     reload((v) => v + 1);
@@ -115,7 +124,12 @@ function Counter({
     go(0);
     setHistory(undefined);
   }
-  function add(item: Item) {
+  function add(item: Item, scanned = false) {
+    if (!register?.operating) return tell("Sales are paused at this outlet.");
+    if (item.available <= 0)
+      return tell(
+        "No sellable stock at this outlet. Check Inventory or switch outlets.",
+      );
     if (
       (cart[0]?.currency || exchange?.currency || item.currency) !==
       item.currency
@@ -123,9 +137,14 @@ function Counter({
       return tell("Use one currency per bill.");
     const existing = cart.find((l) => l.id === item.id);
     const quantity = Number(
-      ((existing?.quantity || 0) + Math.min(1, item.available)).toFixed(3),
+      Math.min((existing?.quantity || 0) + 1, item.available).toFixed(3),
     );
-    if (!quantity || quantity > item.available || quantity > 10000)
+    if (
+      !quantity ||
+      quantity <= (existing?.quantity || 0) ||
+      quantity > item.available ||
+      quantity > 10000
+    )
       return tell("Insufficient stock or quantity limit reached.");
     if (!existing && cart.length >= 40)
       return tell("Maximum 40 distinct variants per invoice.");
@@ -143,13 +162,16 @@ function Counter({
           ],
     );
     tell("");
-    search("");
-    input.current?.focus();
+    if (scanned) search("");
+    if (scanned || window.matchMedia("(pointer: fine)").matches) {
+      input.current?.focus({ preventScroll: true });
+      input.current?.select();
+    }
   }
-  function lookup(value: string) {
+  function lookup(value: string, allowName = false) {
     scan(false);
     try {
-      add(match(register?.items || [], value));
+      add(match(register?.items || [], value, allowName), true);
     } catch (e) {
       tell((e as Error).message);
     }
@@ -307,7 +329,7 @@ function Counter({
               className="scanRow"
               onSubmit={(e) => {
                 e.preventDefault();
-                lookup(query);
+                lookup(query, true);
               }}
             >
               <input
@@ -317,13 +339,30 @@ function Counter({
                 onChange={(e) => search(e.target.value)}
                 placeholder="Scan or type a product code"
                 autoComplete="off"
-                autoFocus
               />
-              <button>Add code</button>
+              <button disabled={!register.operating || !query.trim()}>
+                Add match
+              </button>
             </form>
-            <button className="link" onClick={() => scan(!camera)}>
+            <button
+              disabled={!register.operating}
+              className="link"
+              onClick={() => scan(!camera)}
+            >
               {camera ? "Stop camera" : "Scan with camera"}
             </button>
+            {query && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  search("");
+                  tell("");
+                }}
+              >
+                Clear search
+              </button>
+            )}{" "}
             {camera && <Scanner read={lookup} close={() => scan(false)} />}
             {label && (
               <Label item={label} close={() => printLabel(undefined)} />
@@ -331,34 +370,64 @@ function Counter({
             {!results.length && (
               <p>No matching products. Check the catalog and outlet.</p>
             )}
-            {results.slice(0, 30).map((i) => (
-              <article className="line" key={i.id}>
-                <strong>{i.name}</strong>
-                <div className="row">
-                  <small>
-                    {i.sku} · {i.available} {i.unit} available
-                  </small>
-                  <b>{money(i.price, i.currency)}</b>
-                </div>
-                <div className="row">
-                  <button
-                    className="link"
-                    onClick={() => {
-                      printLabel(i);
-                      scan(false);
-                    }}
-                  >
-                    QR & barcode
-                  </button>
-                  <button
-                    disabled={!i.available || !register.operating}
-                    onClick={() => add(i)}
-                  >
-                    + Add
-                  </button>
-                </div>
-              </article>
-            ))}
+            {results.length > 0 && !results.some((i) => i.available > 0) && (
+              <p className="stockHint">
+                No sellable stock here. Check the outlet above or receive stock
+                in Inventory. Reserved and expired units cannot be sold.
+              </p>
+            )}
+            <div className="productResults">
+              {results.slice(0, 30).map((i) => {
+                const count = cart.find((l) => l.id === i.id)?.quantity || 0;
+                const blocked = !register.operating
+                  ? "Sales paused"
+                  : i.available <= 0
+                    ? "Out of stock"
+                    : count >= Math.min(i.available, 10000)
+                      ? "Limit reached"
+                      : "";
+                return (
+                  <article className="line" key={i.id}>
+                    <strong>{i.name}</strong>
+                    <div className="row">
+                      <small>
+                        {i.sku} · {i.available} {i.unit} available
+                      </small>
+                      <b>{money(i.price, i.currency)}</b>
+                    </div>
+                    <div className="row">
+                      <button
+                        className="link"
+                        onClick={() => {
+                          printLabel(i);
+                          scan(false);
+                        }}
+                      >
+                        QR & barcode
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!blocked}
+                        onClick={() => add(i)}
+                      >
+                        {blocked || "+ Add"}
+                      </button>
+                    </div>
+                    <small role="status">
+                      {count > 0 ? count + " " + i.unit + " in bill" : ""}
+                    </small>
+                  </article>
+                );
+              })}
+            </div>
+            {cart.length > 0 && (
+              <button
+                className="jumpBill"
+                onClick={() => document.getElementById("billHeading")?.focus()}
+              >
+                View bill · {amount(due)} ↓
+              </button>
+            )}
             {results.length > 30 && (
               <small>
                 Showing the first 30 results. Refine your search to see more.
@@ -367,7 +436,9 @@ function Counter({
           </section>
           <section className="cart">
             <div className="row">
-              <h2>Current bill</h2>
+              <h2 id="billHeading" tabIndex={-1}>
+                Current bill
+              </h2>
               <button
                 className="link"
                 onClick={() => {

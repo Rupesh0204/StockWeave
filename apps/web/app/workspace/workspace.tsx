@@ -1,4 +1,5 @@
 "use client";
+import Analytics from "./analytics";
 import Simulator from "./simulator";
 import Pos from "./pos";
 import Inventory from "./inventory";
@@ -123,6 +124,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [analytics, showAnalytics] = useState(false);
   const [sim, showSim] = useState(false);
   const [pos, showPos] = useState(false);
   const [inventory, showInventory] = useState(false);
@@ -351,6 +353,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showAnalytics(false);
                   showSim(false);
                   showPos(false);
                   showInventory(false);
@@ -367,7 +370,15 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && sim ? (
+          {team && current && analytics ? (
+            <Analytics
+              key={org}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => showAnalytics(false)}
+            />
+          ) : team && current && sim ? (
             <Simulator key={org} back={() => showSim(false)} />
           ) : team && current && pos ? (
             <Pos
@@ -405,82 +416,109 @@ export default function Workspace({ api }: { api: string }) {
             />
           ) : (
             <>
-              {team &&
-                current &&
-                [
-                  "owner",
-                  "admin",
-                  "regional_manager",
-                  "branch_manager",
-                  "cashier",
-                ].includes(team.role) && (
+              <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "analyst",
+                    "branch_manager",
+                    "regional_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showAnalytics(true);
+                        }}
+                      >
+                        Business analytics →
+                      </button>
+                      <small>
+                        Compare outlets, sales, returns and closing stock
+                      </small>
+                    </div>
+                  )}
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "regional_manager",
+                    "branch_manager",
+                    "cashier",
+                  ].includes(team.role) && (
+                    <div className="row mt-5">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showPos(true);
+                        }}
+                      >
+                        Point of sale →
+                      </button>
+                      <small>Checkout, labels, invoices and returns</small>
+                    </div>
+                  )}
+                {team && current && (
                   <div className="row mt-5">
                     <button
                       onClick={() => {
                         tell("");
-                        showPos(true);
+                        showInventory(true);
                       }}
                     >
-                      Point of sale →
+                      Inventory →
                     </button>
-                    <small>Checkout, labels, invoices and returns</small>
+                    <small>Stock levels, receipts, batches and counts</small>
                   </div>
                 )}
-              {team && current && (
-                <div className="row mt-5">
-                  <button
-                    onClick={() => {
-                      tell("");
-                      showInventory(true);
-                    }}
-                  >
-                    Inventory →
-                  </button>
-                  <small>Stock levels, receipts, batches and counts</small>
-                </div>
-              )}
-              {team && current && (
-                <div className="row mt-5">
-                  <button
-                    onClick={() => {
-                      tell("");
-                      showCatalog(true);
-                    }}
-                  >
-                    Product catalog →
-                  </button>
-                  <small>Products, variants and prices</small>
-                </div>
-              )}
-              {team && current && (
-                <div className="row mt-5">
-                  <button
-                    onClick={() => {
-                      tell("");
-                      showSim(true);
-                    }}
-                  >
-                    Demand simulator →
-                  </button>
-                  <small>
-                    Explore seasonal sales and stock shortages with synthetic
-                    data
-                  </small>
-                </div>
-              )}
-              {team?.members && current && (
-                <div className="row mt-5">
-                  <button
-                    onClick={() => {
-                      tell("");
-                      showNetwork(true);
-                    }}
-                  >
-                    Manage network →
-                  </button>
-                  <small>Regions, locations, supply routes and settings</small>
-                </div>
-              )}
+                {team && current && (
+                  <div className="row mt-5">
+                    <button
+                      onClick={() => {
+                        tell("");
+                        showCatalog(true);
+                      }}
+                    >
+                      Product catalog →
+                    </button>
+                    <small>Products, variants and prices</small>
+                  </div>
+                )}
+                {team && current && (
+                  <div className="row mt-5">
+                    <button
+                      onClick={() => {
+                        tell("");
+                        showSim(true);
+                      }}
+                    >
+                      Demand simulator →
+                    </button>
+                    <small>
+                      Explore seasonal sales and stock shortages with synthetic
+                      data
+                    </small>
+                  </div>
+                )}
+                {team?.members && current && (
+                  <div className="row mt-5">
+                    <button
+                      onClick={() => {
+                        tell("");
+                        showNetwork(true);
+                      }}
+                    >
+                      Manage network →
+                    </button>
+                    <small>
+                      Regions, locations, supply routes and settings
+                    </small>
+                  </div>
+                )}
+              </nav>
               <div className="columns">
                 <div>
                   {info.invitations.map((i) => (

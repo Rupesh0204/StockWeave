@@ -80,17 +80,23 @@ export const money = (n: number, currency: string) =>
   }).format(n / 100);
 export const fractional = (unit: string) => unit === "kg" || unit === "litre";
 export const qr = (id: string) => "stockweave:v1:" + id;
-export function match(items: Item[], value: string) {
+export function match(items: Item[], value: string, allowName = false) {
   const code = value.trim();
   const candidates = items.filter(
     (i) =>
       qr(i.id) === code || i.sku === code.toUpperCase() || i.barcode === code,
   );
+  if (allowName && code && candidates.length === 0)
+    candidates.push(
+      ...items.filter(
+        (i) => i.name.trim().toLowerCase() === code.toLowerCase(),
+      ),
+    );
   if (candidates.length !== 1)
     throw Error(
       candidates.length
-        ? "Ambiguous code. Select the product by name."
-        : "Unknown code at this outlet.",
+        ? "Multiple matches. Select a product below."
+        : "No exact match. Choose a product below or check the code.",
     );
   return candidates[0];
 }

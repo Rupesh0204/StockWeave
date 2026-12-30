@@ -1,0 +1,67 @@
+.reports {
+  margin-top: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.reports > .row {
+  margin-bottom: 16px;
+}
+.reportControls {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+}
+.reports .networkSummary strong {
+  font-size: clamp(18px, 2vw, 26px);
+}
+.reports .columns {
+  gap: 16px;
+}
+.reports .columns section {
+  margin: 0;
+}
+.reports h2 {
+  margin-bottom: 14px;
+}
+.reports summary {
+  font-size: 16px;
+  margin-bottom: 14px;
+}
+.trend {
+  max-height: 310px;
+  overflow: auto;
+  padding-right: 5px;
+  margin-bottom: 14px;
+}
+.trend > div {
+  display: grid;
+  grid-template-columns: auto minmax(20px, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.track,
+.track span {
+  display: block;
+  height: 9px;
+  border-radius: 6px;
+  background: #eaf1ed;
+}
+@media (max-width: 480px) {
+  .reports .networkSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .reports .networkSummary strong {
+    font-size: 18px;
+  }
+  .trend > div {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .reports input {
+    width: 100%;
+    min-width: 0;
+  }
+}

@@ -14,10 +14,14 @@ const item = {
   available: 5,
 };
 test("product identifiers and exact invoice rounding", () => {
+  expect(() => match([item, { ...item, id: "other" }], "Linen", true)).toThrow(
+    /Multiple matches/,
+  );
+  expect(() => match([item], "Linen")).toThrow();
   for (const code of [qr(item.id), "sw-01", "00001"])
     expect(match([item], code)).toEqual(item);
   expect(() => match([item, { ...item, sku: "00001" }], "00001")).toThrow(
-    /Ambiguous/,
+    /Multiple matches/,
   );
   expect(totals([{ ...item, quantity: 3 }], 1000, 500)).toEqual({
     subtotal: 1497,
@@ -46,13 +50,13 @@ test("label round trip, scan without deduction, payment and printable receipt", 
  window.decode=(canvas)=>new BrowserMultiFormatReader().decodeFromCanvas(canvas).getText()
  window.orders=[]
  async function request(action,data){
- if(action==="posRegister")return {date:"2026-12-29",operating:true,manager:true,pending:[],items:[item]}
+ if(action==="posRegister")return {date:"2026-12-29",operating:data.locationId!=="paused",manager:true,pending:[],items:[item,{...item,id:"empty",name:"Sold out",sku:"SW-02",barcode:null,available:0}]}
  if(action==="posHistory")return {receipts:[],summary:[],count:0}
  window.orders.push(data)
  const line=data.items[0]
  return {...data,id:"sale",date:"2026-12-29",created:"2026-12-29T12:00:00Z",timezone:"Asia/Kolkata",company:"Aster",outlet:"West",cashier:"Ana",currency:"INR",number:42,subtotal:998,total:998,discount:0,refund:0,tax:0,lines:[{...item,...line,total:998,direction:"sold"}]}
  }
- createRoot(document.getElementById("root")).render(<Pos org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} request={request} back={()=>{}}/>)
+ createRoot(document.getElementById("root")).render(<Pos org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"paused",name:"Paused",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} request={request} back={()=>{}}/>)
  `,
     },
   });
@@ -74,7 +78,38 @@ test("label round trip, scan without deduction, payment and printable receipt", 
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
-  await click("QR & barcode");
+  const add = page.getByRole("button", { name: "+ Add", exact: true });
+  await expect(
+    page.getByRole("button", { name: "Out of stock" }),
+  ).toBeDisabled();
+  for (const width of [320, 390, 768, 820, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await add.click({ timeout: 3000 });
+    await expect(page.getByLabel("Quantity SW-01")).toHaveValue("1");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    if (width <= 800)
+      await page.getByRole("button", { name: /View bill/ }).click();
+    await click("Clear");
+  }
+  await add.click();
+  await page.getByLabel("Quantity SW-01").fill("5");
+  await expect(
+    page.getByRole("button", { name: "Limit reached" }),
+  ).toBeDisabled();
+  await click("Clear");
+  page.on("dialog", (d) => d.accept());
+  await page.getByLabel("Sales outlet").selectOption("paused");
+  await expect(
+    page.getByRole("button", { name: "Sales paused" }).first(),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Scan with camera" }),
+  ).toBeDisabled();
+  await page.getByLabel("Sales outlet").selectOption("store");
+  await expect(add).toBeEnabled();
+  await page.getByRole("button", { name: "QR & barcode" }).first().click();
   await expect(page.getByText("Print label")).toBeVisible();
   const decoded = await page.evaluate(async () => {
     const decode = (
@@ -94,6 +129,10 @@ test("label round trip, scan without deduction, payment and printable receipt", 
   expect(decoded).toEqual([qr(item.id), item.sku]);
   await click("Close");
   const input = page.getByLabel("Scan or search");
+  await input.fill("linen");
+  await input.press("Enter");
+  await expect(page.getByLabel("Quantity SW-01")).toHaveValue("1");
+  await click("Clear");
   for (const code of decoded) {
     await input.fill(code);
     await input.press("Enter");

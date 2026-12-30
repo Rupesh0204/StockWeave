@@ -119,12 +119,12 @@ button {
   font-weight: 600;
   justify-content: center;
 }
-button:hover {
+button:enabled:hover {
   filter: brightness(0.92);
 }
 button:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: not-allowed;
 }
 .google {
   background: white;
@@ -288,5 +288,130 @@ fieldset {
   }
   .workspace section {
     padding: 18px;
+  }
+}
+.workspace :is(fieldset, form, label, section, .row > *, nav > *) {
+  min-width: 0;
+}
+.workspace :is(input, select, button) {
+  max-width: 100%;
+}
+.workspace fieldset {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+.workspace .modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 14px;
+  margin: 26px 0;
+}
+.modules .row {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 3px 8px #10374005;
+}
+.modules .row:has(button:focus-visible),
+.modules .row:hover {
+  border-color: var(--lagoon);
+  background: #f2fbf7;
+}
+.modules button {
+  justify-content: start;
+  background: transparent;
+  text-align: left;
+  color: var(--lagoon);
+  font-size: 18px;
+  padding: 0;
+  min-height: 32px;
+}
+.modules button:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+.modules small {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.workspace .network nav {
+  padding: 6px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  border-radius: 16px;
+}
+.workspace .network nav button {
+  min-height: 44px;
+}
+.workspace .network nav button:hover {
+  background: #e4f2ee;
+  color: var(--deep);
+}
+.workspace .network nav button[aria-pressed="true"] {
+  background: var(--lagoon);
+  color: white;
+}
+@media (max-width: 800px) {
+  .workspace header {
+    margin-bottom: 22px;
+    padding-block: 16px;
+  }
+  .workspace h1 {
+    font-size: 34px;
+  }
+  .workspace :is(input, select) {
+    font-size: 16px;
+  }
+  .workspace .link {
+    min-height: 44px;
+  }
+  .workspace .modules {
+    gap: 10px;
+    margin-block: 18px;
+  }
+  .modules .row {
+    padding: 14px 16px;
+  }
+  .workspace .network nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  }
+  .workspace .network nav button {
+    width: 100%;
+    margin: 0;
+    padding: 8px 6px;
+  }
+}
+@media (max-width: 480px) {
+  .workspace {
+    padding-inline: 12px;
+  }
+  .workspace section,
+  .workspace .notice {
+    padding: 14px;
+  }
+  .workspace .row {
+    gap: 8px;
+  }
+  .workspace .stockLot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace .brand {
+    font-size: 21px;
+  }
+  .workspace .networkSummary strong {
+    font-size: 22px;
+  }
+  .workspace .networkSummary div {
+    padding: 12px;
   }
 }

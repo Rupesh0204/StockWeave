@@ -21,6 +21,22 @@ test("FEFO, totals, retries, permissions, reversals and exchanges", async () => 
         }>("select bia.pos($1,$2,$3) r", [actor, op, JSON.stringify(data)])
       ).rows[0].r;
     }
+    async function report(
+      actor = org,
+      locationId: string | undefined = undefined,
+    ) {
+      const result = await db.query<{
+        r: { lines: { total: number }[]; stock: { available: number }[] };
+      }>(
+        "select bia.analytics($1,jsonb_build_object('organizationId',$2::text,'locationId',$3::text,'from',current_date-1,'to',current_date+1)) r",
+        [actor, org, locationId ?? null],
+      );
+      return result.rows[0].r;
+    }
+    await expect(report(other)).rejects.toThrow();
+    await expect(report(staff)).rejects.toThrow();
+    await expect(report(org, other)).rejects.toThrow();
+    expect((await report()).lines).toEqual([]);
     const register = () => call(scope, org, "posRegister");
     async function stock(
       batch: string,
@@ -108,6 +124,7 @@ test("FEFO, totals, retries, permissions, reversals and exchanges", async () => 
     });
     expect(last.total + first.total).toBe(-sold.total);
     expect((await register()).items[0].available).toBe(4);
+    expect((await report()).lines.reduce((n, l) => n + l.total, 0)).toBe(0);
     const replacement = await call(sale(1));
     const exchange = await call({
       ...back,
@@ -140,6 +157,21 @@ test("FEFO, totals, retries, permissions, reversals and exchanges", async () => 
         )
       ).rows[0].r.mismatches,
     ).toBe(0);
+    const summary = await report();
+    expect(summary.lines.reduce((n, l) => n + l.total, 0)).toBe(
+      replacement.total,
+    );
+    expect(summary.stock[0].available).toBe(
+      (await register()).items[0].available,
+    );
+    expect((await report(org, staff)).lines).toEqual([]);
+    await db.exec(
+      "reset role; update bia.memberships set staff_role='branch_manager' where user_id='" +
+        other +
+        "'; set role bia_runtime",
+    );
+    await expect(report(other, staff)).rejects.toThrow();
+    expect((await report(other)).lines).toEqual(summary.lines);
   } finally {
     await db.close();
   }

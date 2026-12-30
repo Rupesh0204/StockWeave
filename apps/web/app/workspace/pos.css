@@ -137,3 +137,73 @@
     display: none;
   }
 }
+.productResults {
+  max-height: clamp(290px, 48vh, 620px);
+  overflow: auto;
+  scroll-padding: 6px;
+  padding-inline: 5px;
+  scrollbar-gutter: stable;
+}
+.pos .productResults article {
+  display: grid;
+  gap: 4px;
+}
+.productResults [role="status"]:empty {
+  display: none;
+}
+.productResults [role="status"] {
+  color: var(--lagoon);
+  font-weight: 700;
+}
+.pos .stockHint {
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff2db;
+  color: #764113;
+  font-size: 14px;
+}
+.pos .counter article button {
+  min-height: 44px;
+}
+.pos .jumpBill {
+  display: none;
+}
+.pos .counter article button:disabled {
+  background: #e5ebe8;
+  color: #485d5a;
+  opacity: 1;
+}
+.pos .counter label,
+.pos .rates > * {
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  .pos .jumpBill {
+    display: flex;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .pos .productResults {
+    max-height: 42svh;
+  }
+  #billHeading {
+    scroll-margin-top: 20px;
+  }
+}
+@media (max-width: 450px) {
+  .workspace .pos .scanRow {
+    grid-template-columns: 100%;
+  }
+  .pos .scanRow input {
+    min-width: 0;
+  }
+  .pos .productResults {
+    scrollbar-gutter: auto;
+  }
+  .pos .counter article button {
+    padding: 8px;
+  }
+  .pos .rates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
