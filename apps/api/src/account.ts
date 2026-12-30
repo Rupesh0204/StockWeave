@@ -1,3 +1,4 @@
+import { forecastActions, runForecast } from "./forecast.js";
 import { posActions, posErrors } from "./pos.js";
 import { inventoryActions, stockConflicts } from "./inventory.js";
 import { catalogActions } from "./catalog.js";
@@ -42,6 +43,7 @@ const qualityBase = {
 };
 const qualityLot = { ...qualityBase, revision: z.int().nonnegative() };
 const actions = {
+  ...forecastActions,
   quality: z.strictObject(org),
   qualityUpdate: z.discriminatedUnion("action", [
     z.strictObject({ ...qualityLot, action: z.literal("recall") }),
@@ -132,7 +134,7 @@ const actions = {
   disable: z.strictObject(member),
 };
 export const accountActions = Object.keys(actions);
-export function accountRouter(db?: Partial<AccountStore>) {
+export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
   const router = Router();
   router.use(
     ["/saveProduct", "/importProducts", "/posCommit"],
@@ -150,6 +152,18 @@ export function accountRouter(db?: Partial<AccountStore>) {
     const input = actions[action as keyof typeof actions].safeParse(req.body);
     if (!input.success) return fail(422, "INVALID_INPUT");
     try {
+      if (action === "forecast" || action === "forecastDemo") {
+        const result = await runForecast(
+          db.account,
+          res.locals.user.id,
+          action,
+          input.data,
+          intelligence,
+        );
+        if (!result) return fail(503, "FORECAST_UNAVAILABLE");
+        res.json({ data: result });
+        return;
+      }
       const result = await db.account(res.locals.user.id, action, input.data);
       res.json({ data: result });
     } catch (error) {

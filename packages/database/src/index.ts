@@ -55,6 +55,15 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (
+    ["forecastOptions", "forecastDemo", "forecast", "forecastSave"].includes(
+      action,
+    )
+  ) {
+    const [row] =
+      await client`select bia.forecasting(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (action === "quality" || action === "qualityUpdate") {
     const [row] =
       await client`select bia.quality_api(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;

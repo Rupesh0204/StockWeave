@@ -31,7 +31,11 @@ export function createApp(
   app.get("/api/v1/auth/me", requireUser(auth.verify), (_req, res) => {
     res.json({ data: res.locals.user });
   });
-  app.use("/api/v1/account", requireUser(auth.verify), accountRouter(db));
+  app.use(
+    "/api/v1/account",
+    requireUser(auth.verify),
+    accountRouter(db, intelligence),
+  );
   app.get("/health", async (_req, res) => {
     const [database, ai] = await Promise.all([
       db?.healthy().catch(() => false),
@@ -51,7 +55,10 @@ export function createApp(
     swagger.serve,
     swagger.setup({
       openapi: "3.1.0",
-      info: { title: "StockWeave — Your Business Impact Partner", version: "0.1.0" },
+      info: {
+        title: "StockWeave — Your Business Impact Partner",
+        version: "0.1.0",
+      },
       components: {
         securitySchemes: {
           bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },

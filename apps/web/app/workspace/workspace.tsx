@@ -1,4 +1,5 @@
 "use client";
+import Forecast from "./forecast";
 import Quality from "./quality";
 import Transfers, { type Draft } from "./transfers";
 import Supply from "./supply";
@@ -128,6 +129,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [forecast, showForecast] = useState(false);
   const [quality, showQuality] = useState(false);
   const [draft, openTransfers] = useState<Draft>();
   const [supply, showSupply] = useState(false);
@@ -250,6 +252,14 @@ export default function Workspace({ api }: { api: string }) {
           );
       }
       if (response.status === 401) location.replace("/login");
+      if (!response.ok && action.startsWith("forecast"))
+        throw Error(
+          response.status === 403
+            ? "You don’t have access to this forecast."
+            : response.status === 422
+              ? "Check the outlet and variant, then retry."
+              : "Forecast unavailable. Check the API and intelligence service, then retry.",
+        );
       if (
         !response.ok &&
         [
@@ -399,6 +409,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showForecast(false);
                   showQuality(false);
                   openTransfers(undefined);
                   showSupply(false);
@@ -420,7 +431,14 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && team.role !== "cashier" && quality ? (
+          {team && current && forecast ? (
+            <Forecast
+              key={org}
+              org={org}
+              request={request}
+              back={() => showForecast(false)}
+            />
+          ) : team && current && team.role !== "cashier" && quality ? (
             <Quality
               key={org}
               org={org}
@@ -505,6 +523,29 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "analyst",
+                    "regional_manager",
+                    "branch_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showForecast(true);
+                        }}
+                      >
+                        Demand forecast →
+                      </button>
+                      <small>
+                        Estimate daily unit sales and compare forecast accuracy
+                      </small>
+                    </div>
+                  )}
                 {team && current && team.role !== "cashier" && (
                   <div className="row">
                     <button

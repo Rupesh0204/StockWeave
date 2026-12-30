@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -47,6 +48,8 @@ if (busy.length) {
     process.exitCode = 1;
   }
 } else {
+  // API and FastAPI share an ephemeral key only for this local dev session.
+  process.env.STOCKWEAVE_INTERNAL_KEY = randomBytes(32).toString("hex");
   const result = spawnSync(
     process.execPath,
     ["node_modules/turbo/bin/turbo", "dev"],
