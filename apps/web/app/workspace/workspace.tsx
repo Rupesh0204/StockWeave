@@ -1,4 +1,5 @@
 "use client";
+import Simulator from "./simulator";
 import Pos from "./pos";
 import Inventory from "./inventory";
 import Catalog from "./catalog";
@@ -122,6 +123,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [sim, showSim] = useState(false);
   const [pos, showPos] = useState(false);
   const [inventory, showInventory] = useState(false);
   const [catalog, showCatalog] = useState(false);
@@ -349,6 +351,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showSim(false);
                   showPos(false);
                   showInventory(false);
                   showCatalog(false);
@@ -364,7 +367,9 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && pos ? (
+          {team && current && sim ? (
+            <Simulator key={org} back={() => showSim(false)} />
+          ) : team && current && pos ? (
             <Pos
               key={org}
               org={org}
@@ -445,6 +450,22 @@ export default function Workspace({ api }: { api: string }) {
                     Product catalog →
                   </button>
                   <small>Products, variants and prices</small>
+                </div>
+              )}
+              {team && current && (
+                <div className="row mt-5">
+                  <button
+                    onClick={() => {
+                      tell("");
+                      showSim(true);
+                    }}
+                  >
+                    Demand simulator →
+                  </button>
+                  <small>
+                    Explore seasonal sales and stock shortages with synthetic
+                    data
+                  </small>
                 </div>
               )}
               {team?.members && current && (

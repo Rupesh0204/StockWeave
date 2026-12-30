@@ -1,0 +1,67 @@
+.simInputs,
+.sim dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.sim dl {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 14px 0 24px;
+}
+.sim dt {
+  font-size: 13px;
+  text-transform: capitalize;
+  color: #526563;
+}
+.sim dd {
+  font-size: 21px;
+  font-weight: 650;
+}
+.sim svg {
+  width: 100%;
+  height: 185px;
+}
+.sim input[type="range"] {
+  accent-color: var(--lagoon);
+  padding: 0;
+  cursor: pointer;
+}
+.simLegend {
+  display: flex;
+  gap: 15px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.simLegend span:before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 3px dashed #344361;
+}
+.simLegend span:nth-child(2):before {
+  border-top: 3px solid #c45626;
+}
+.simLegend span:last-child:before {
+  border-top: 3px solid #00766b;
+}
+.sim .networkSummary strong {
+  font-size: clamp(18px, 2.4vw, 29px);
+}
+@media (max-width: 720px) {
+  .simInputs {
+    grid-template-columns: 1fr;
+  }
+  .sim dl,
+  .sim .networkSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sim .networkSummary div {
+    padding: 12px;
+  }
+  .sim section {
+    padding: 16px;
+  }
+}
