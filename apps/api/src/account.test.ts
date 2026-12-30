@@ -67,6 +67,26 @@ test("account requests use only the verified actor and reject forged fields", as
     expect(
       (await (await post("assistant", assistant)).json()).data.rows[0].value,
     ).toBe("2026-01-02");
+    const scenario = {
+      organizationId: id,
+      example: true,
+      changes: {
+        percent: 50,
+        start: 2,
+        end: 5,
+        delay: 2,
+        extra: 40,
+        arrival: 4,
+      },
+    };
+    expect((await post("scenario", { ...scenario, actor: id })).status).toBe(
+      422,
+    );
+    account.mockRejectedValueOnce({ code: "42501" });
+    expect((await post("scenario", scenario)).status).toBe(403);
+    expect(
+      (await (await post("scenario", scenario)).json()).data.protectedRevenue,
+    ).toBe(8000000);
     const task = {
       organizationId: id,
       taskId: id,

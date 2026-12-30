@@ -1,5 +1,6 @@
 "use client";
 import Tasks, { type TaskLink } from "./tasks";
+import Scenarios from "./scenarios";
 import Assistant from "./assistant";
 import Impact from "./impact";
 import Signals from "./signals";
@@ -134,6 +135,7 @@ function Activity({ items }: { items: Entry[] }) {
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
   const [tasks, showTasks] = useState<TaskLink>();
+  const [scenarios, showScenarios] = useState(false);
   const [assistant, showAssistant] = useState(false);
   const [impact, showImpact] = useState(false);
   const [signals, showSignals] = useState(false);
@@ -450,6 +452,7 @@ export default function Workspace({ api }: { api: string }) {
                   showQuality(false);
                   openTransfers(undefined);
                   showSupply(false);
+                  showScenarios(false);
                   showTasks(undefined);
                   showAlerts(false);
                   showAnalytics(false);
@@ -476,6 +479,13 @@ export default function Workspace({ api }: { api: string }) {
               request={request}
               link={tasks}
               back={() => showTasks(undefined)}
+            />
+          ) : team && current && scenarios ? (
+            <Scenarios
+              org={org}
+              key={org}
+              request={request}
+              back={() => showScenarios(false)}
             />
           ) : team && current && assistant ? (
             <Assistant
@@ -599,6 +609,29 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "analyst",
+                    "regional_manager",
+                    "branch_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showScenarios(true);
+                        }}
+                      >
+                        What-if planning →
+                      </button>
+                      <small>
+                        Test demand changes, delivery delays and recovery plans
+                      </small>
+                    </div>
+                  )}
                 {team && current && team.role !== "cashier" && (
                   <div className="row">
                     <button

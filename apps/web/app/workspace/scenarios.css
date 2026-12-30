@@ -1,0 +1,78 @@
+.workspace .scenarios form {
+  display: block;
+}
+.scenarios h3 {
+  margin: 12px 0;
+}
+.scenarioHero,
+.scenarioCases {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.scenarioHero {
+  background: var(--deep);
+  color: #d4f7ef;
+  border-radius: 18px;
+  padding: 22px;
+}
+.scenarioHero strong {
+  display: block;
+  color: white;
+  font-size: clamp(22px, 3vw, 32px);
+  letter-spacing: -0.03em;
+}
+.workspace .scenarioCases section {
+  margin: 0;
+  border-top: 4px solid #859a9d;
+  padding: 18px;
+}
+.workspace .scenarioCases section:nth-child(2) {
+  border-color: #df8353;
+}
+.workspace .scenarioCases section:last-child {
+  border-color: var(--lagoon);
+}
+.scenarioCases dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.scenarioCases dd {
+  margin: 0;
+  font-weight: 650;
+}
+.scenarioBar {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: minmax(0, 120px) minmax(36px, 1fr) minmax(28px, auto);
+  font-weight: 400;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.scenarioTrack {
+  background: #ebf1f0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.scenarioTrack span {
+  display: block;
+  height: 10px;
+  background: #859a9d;
+}
+.scenarioBar:nth-of-type(2) .scenarioTrack span {
+  background: #df8353;
+}
+.scenarioBar:last-child .scenarioTrack span {
+  background: var(--lagoon);
+}
+.scenarios details {
+  border-top: 1px solid var(--rule);
+}
+.scenarios button {
+  white-space: normal;
+}

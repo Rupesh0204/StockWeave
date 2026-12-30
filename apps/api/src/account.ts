@@ -1,3 +1,4 @@
+import { scenarioInput, runScenario } from "./scenario.js";
 import { ask, assistantInput } from "./assistant.js";
 import { recommendInput, recommend } from "./recommend.js";
 import { impactInput, runImpact } from "./impact.js";
@@ -55,6 +56,7 @@ const qualityBase = {
 const qualityLot = { ...qualityBase, revision: z.int().nonnegative() };
 const actions = {
   ...forecastActions,
+  scenario: scenarioInput,
   assistant: assistantInput,
   impact: impactInput,
   recommend: recommendInput,
@@ -205,6 +207,16 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
     const input = actions[action as keyof typeof actions].safeParse(req.body);
     if (!input.success) return fail(422, "INVALID_INPUT");
     try {
+      if (action === "scenario") {
+        const data = await runScenario(
+          db.account,
+          res.locals.user.id,
+          scenarioInput.parse(input.data),
+          intelligence,
+        );
+        res.json({ data });
+        return;
+      }
       if (action === "assistant") {
         const data = await ask(
           db.account,

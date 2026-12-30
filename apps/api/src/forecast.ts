@@ -52,6 +52,7 @@ export async function runForecast(
   action: "forecast" | "forecastDemo",
   input: object,
   url: string,
+  options: { readOnly?: boolean } = {},
 ) {
   const demo = action === "forecastDemo";
   const params = forecastActions[action].parse(input);
@@ -112,7 +113,8 @@ export async function runForecast(
   } catch {
     return null;
   }
-  if (demo || result.model === "insufficient") return result;
+  if (options.readOnly || demo || result.model === "insufficient")
+    return result;
   const saved = (await account(actor, "forecastSave", {
     ...scope,
     result,

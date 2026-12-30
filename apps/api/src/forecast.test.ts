@@ -54,6 +54,13 @@ test("forecasting keeps simulated predictions out of persistence and sends no id
       await runForecast(account, id, "forecast", live, "http://localhost"),
     ).toEqual({ issued: "now" });
     expect(account.mock.calls[2][1]).toBe("forecastSave");
+    account.mockClear();
+    expect(
+      await runForecast(account, id, "forecast", live, "http://localhost", {
+        readOnly: true,
+      }),
+    ).toEqual(response);
+    expect(account.mock.calls.map((c) => c[1])).toEqual(["forecast"]);
     http.mockRejectedValueOnce(Error("offline"));
     expect(
       await runForecast(account, id, "forecast", live, "http://localhost"),
