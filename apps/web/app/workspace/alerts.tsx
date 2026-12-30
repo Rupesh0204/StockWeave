@@ -41,6 +41,7 @@ type Props = {
   request: (action: string, data: object) => Promise<unknown>;
   open: boolean;
   toggle: () => void;
+  task?: (link: import("./tasks").TaskLink) => void;
 };
 const stamp = (s: string) =>
   new Date(s).toLocaleString(undefined, {
@@ -48,7 +49,7 @@ const stamp = (s: string) =>
     timeStyle: "short",
   });
 const filters = ["active", "unread", "resolved"] as const;
-export default function Alerts({ org, request, open, toggle }: Props) {
+export default function Alerts({ org, request, open, toggle, task }: Props) {
   const [filter, choose] = useState<(typeof filters)[number]>("active");
   const [page, go] = useState(0);
   const [revision, reload] = useState(0);
@@ -215,6 +216,22 @@ export default function Alerts({ org, request, open, toggle }: Props) {
                 </small>
                 {a.state !== "resolved" && (
                   <div className="row">
+                    {task && feed.canManage && (
+                      <button
+                        className="link"
+                        onClick={() =>
+                          task({
+                            alertId: a.id,
+                            title: (causes[a.cause] + " · " + a.sku).slice(
+                              0,
+                              140,
+                            ),
+                          })
+                        }
+                      >
+                        Team task
+                      </button>
+                    )}
                     {!a.read_at && (
                       <button
                         disabled={busy}

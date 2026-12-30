@@ -13,6 +13,13 @@ export type AccountStore = {
   account: (actor: string, action: string, data: object) => Promise<unknown>;
 };
 const org = { organizationId: z.uuid() };
+const taskScope = {
+  ...org,
+  locationId: z.uuid().optional(),
+  alertId: z.uuid().optional(),
+};
+const taskNote = z.string().trim().max(800);
+const taskRef = { ...org, taskId: z.uuid(), revision: z.int().nonnegative() };
 const member = { ...org, userId: z.uuid() };
 const name = z.string().trim().min(1).max(100);
 const scope = {
@@ -110,6 +117,43 @@ const actions = {
     destinationId: z.uuid().optional(),
     variantId: z.uuid().optional(),
   }),
+  tasks: z.strictObject({
+    ...taskScope,
+    filter: z
+      .enum(["active", "mine", "review", "escalated", "overdue", "closed"])
+      .optional(),
+    page: z.int().min(0).max(1000000).optional(),
+  }),
+  taskUpdate: z.discriminatedUnion("action", [
+    z.strictObject({
+      ...taskScope,
+      locationId: z.uuid(),
+      title: z.string().trim().min(1).max(140),
+      action: z.literal("create"),
+      due: z.iso.date(),
+      assignee: z.uuid(),
+      note: taskNote,
+    }),
+    z.strictObject({
+      ...taskRef,
+      action: z.literal("assign"),
+      assignee: z.uuid(),
+      note: taskNote,
+    }),
+    z.strictObject({ ...taskRef, action: z.literal("start"), note: taskNote }),
+    z.strictObject({
+      ...taskRef,
+      action: z.enum([
+        "comment",
+        "escalate",
+        "acknowledge",
+        "submit",
+        "return",
+        "close",
+      ]),
+      note: taskNote.min(1),
+    }),
+  ]),
   alerts: z.strictObject({
     ...org,
     filter: z.enum(["active", "unread", "resolved"]).optional(),
@@ -228,6 +272,7 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
             } as Record<string, string>
           )[code],
         );
+      if (code === "P1901") return fail(409, "STALE_TASK");
       if (code === "P1301") return fail(409, "RECALLED");
       if (code && posErrors[code]) return fail(409, posErrors[code]);
       if (code && stockConflicts[code]) return fail(409, stockConflicts[code]);

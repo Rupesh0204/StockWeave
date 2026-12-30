@@ -1,0 +1,81 @@
+.taskBoard {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.taskBoard nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.taskBoard nav button {
+  border-radius: 18px;
+  font-size: 14px;
+}
+.taskBoard nav button[aria-pressed="false"] {
+  background: #e0eeea;
+  color: var(--deep);
+}
+.taskBoard .taskStatus,
+.taskBoard .taskWarning {
+  display: inline-block;
+  background: #def2ec;
+  color: #195747;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.taskBoard .taskWarning {
+  background: #fff0dc;
+  color: #913a13;
+}
+.taskBoard summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--deep);
+  font-weight: 600;
+}
+.taskBoard li {
+  border-left: 3px solid #b5dcd2;
+  margin-bottom: 16px;
+  padding: 6px 14px;
+  list-style: none;
+}
+.taskBoard ol {
+  padding: 0;
+}
+.taskBoard .taskNote {
+  white-space: pre-wrap;
+  color: var(--deep);
+}
+.workspace .taskBoard form,
+.taskBoard .taskPair {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.taskBoard .taskPair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.taskBoard textarea {
+  border: 1px solid #b4cbc6;
+  padding: 12px;
+  border-radius: 12px;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  font: inherit;
+  background: white;
+}
+.taskBoard button {
+  white-space: normal;
+}
+.taskBoard input[type="date"] {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .taskBoard nav button {
+    flex: 1 0 40%;
+  }
+}

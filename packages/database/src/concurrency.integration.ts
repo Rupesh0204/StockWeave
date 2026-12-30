@@ -66,6 +66,35 @@ try {
   running = true;
   await sql.unsafe(fixture(false));
   drizzle(sql);
+  const task = await dispatch(sql, org, "taskUpdate", {
+    ...scope,
+    action: "create",
+    title: "Check batch",
+    due: "2027-01-02",
+    assignee: staff,
+    note: "",
+  });
+  const edits = await Promise.allSettled(
+    [org, staff].map((actor) =>
+      dispatch(sql, actor, "taskUpdate", {
+        organizationId: org,
+        taskId: task.id,
+        revision: 0,
+        action: "comment",
+        note: "Counted",
+      }),
+    ),
+  );
+  assert.equal(edits.filter((e) => e.status === "fulfilled").length, 1);
+  assert.equal(
+    edits.find((e) => e.status === "rejected")?.reason.code,
+    "P1901",
+  );
+  const board = await dispatch(sql, staff, "tasks", scope);
+  assert.equal(board.items[0].history.length, 2);
+  console.log(
+    "Concurrent task edits preserved one update and rejected the stale revision.",
+  );
 
   for (const action of ["workspace", "catalog"]) {
     const result = await dispatch(sql, org, action, scope);

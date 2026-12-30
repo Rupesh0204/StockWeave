@@ -28,7 +28,7 @@ async function request(action,data){
  const items=data.filter==="resolved"?[{...a,state:"resolved"}]:data.filter==="unread"&&a.read_at?[]:[{...a}]
  return {items,canManage:true,total:items.length,active:1,unread:a.read_at?0:1,delayed:0}
 }
-createRoot(document.getElementById("root")).render(<Alerts org="demo" open toggle={()=>{}} request={request}/>)
+createRoot(document.getElementById("root")).render(<Alerts org="demo" open task={link=>window.link=link} toggle={()=>{}} request={request}/>)
 `,
     },
   });
@@ -49,6 +49,11 @@ createRoot(document.getElementById("root")).render(<Alerts org="demo" open toggl
   }
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
+  await click("Team task");
+  expect(await page.evaluate("window.link")).toEqual({
+    alertId: "id",
+    title: "Low stock · IVORY-REGULAR-LARGE",
+  });
   await click("Mark as read");
   await expect(page.getByRole("status")).toContainText("0 unread");
   await click("Acknowledge");

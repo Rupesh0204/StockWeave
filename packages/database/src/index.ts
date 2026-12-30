@@ -101,6 +101,11 @@ export async function dispatch(
       await client`select bia.supply_map(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
     return row.result;
   }
+  if (action === "tasks" || action === "taskUpdate") {
+    const [row] =
+      await client`select bia.collaboration(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (action === "alerts" || action === "alertUpdate") {
     const [row] =
       await client`select bia.alerts(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;

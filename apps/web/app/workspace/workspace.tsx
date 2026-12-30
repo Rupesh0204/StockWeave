@@ -1,4 +1,5 @@
 "use client";
+import Tasks, { type TaskLink } from "./tasks";
 import Assistant from "./assistant";
 import Impact from "./impact";
 import Signals from "./signals";
@@ -132,6 +133,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [tasks, showTasks] = useState<TaskLink>();
   const [assistant, showAssistant] = useState(false);
   const [impact, showImpact] = useState(false);
   const [signals, showSignals] = useState(false);
@@ -170,6 +172,24 @@ export default function Workspace({ api }: { api: string }) {
         body: JSON.stringify(data),
         cache: "no-store",
       });
+      if (
+        !response.ok &&
+        action.startsWith("task") &&
+        response.status !== 401
+      ) {
+        const code = (await response.json()).error?.code;
+        throw Error(
+          code === "STALE_TASK"
+            ? "This task changed. Review the updated discussion and retry."
+            : response.status === 403
+              ? "Check your access, assignment and alert status."
+              : response.status === 409
+                ? "There is already an active task for this alert."
+                : response.status === 422
+                  ? "Check the task fields and include a note for this action."
+                  : "Could not load or save tasks. Refresh before retrying.",
+        );
+      }
       if (!response.ok && response.status !== 401 && action.startsWith("pos")) {
         const code = (await response.json()).error?.code;
         const errors: Record<string, string> = {
@@ -430,6 +450,7 @@ export default function Workspace({ api }: { api: string }) {
                   showQuality(false);
                   openTransfers(undefined);
                   showSupply(false);
+                  showTasks(undefined);
                   showAlerts(false);
                   showAnalytics(false);
                   showSim(false);
@@ -448,7 +469,15 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && assistant ? (
+          {team && current && tasks ? (
+            <Tasks
+              key={org}
+              org={org}
+              request={request}
+              link={tasks}
+              back={() => showTasks(undefined)}
+            />
+          ) : team && current && assistant ? (
             <Assistant
               key={org}
               org={org}
@@ -520,6 +549,7 @@ export default function Workspace({ api }: { api: string }) {
               org={org}
               request={request}
               open
+              task={showTasks}
               toggle={() => showAlerts(false)}
             />
           ) : team && current && analytics ? (
@@ -569,6 +599,21 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team && current && team.role !== "cashier" && (
+                  <div className="row">
+                    <button
+                      onClick={() => {
+                        tell("");
+                        showTasks({});
+                      }}
+                    >
+                      Team tasks →
+                    </button>
+                    <small>
+                      Assign work, discuss blockers and review escalations
+                    </small>
+                  </div>
+                )}
                 {team &&
                   current &&
                   [
