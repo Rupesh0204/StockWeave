@@ -1,0 +1,98 @@
+.supply {
+  margin-top: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.supplyControls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 16px;
+}
+.supplyCanvas {
+  height: clamp(290px, 42vh, 520px);
+  background: #dcefee;
+  isolation: isolate;
+  border-radius: 14px;
+  border: 1px solid #c7dcd6;
+  overflow-wrap: normal;
+}
+.supplyCanvas .supplyPin,
+.supplyNumber {
+  border-radius: 50%;
+  background: #596b78;
+  color: white;
+  border: 2px solid white;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 2px 7px #07373c42;
+}
+.supplyNumber {
+  height: 32px;
+  min-width: 32px;
+}
+.supply .target {
+  background: var(--deep);
+}
+.supply .ready {
+  background: var(--lagoon);
+}
+.supply .picked {
+  background: #b1491a;
+}
+.supplyCanvas .leaflet-tooltip {
+  white-space: normal;
+  width: max-content;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
+.supply .supplyFocus {
+  background: var(--deep);
+  color: white;
+  padding: 16px 18px;
+  border-radius: 14px;
+}
+.supplyFocus small {
+  color: #c9ece6;
+}
+.supplyFocus button {
+  background: #d3f5de;
+  color: var(--deep);
+}
+.supply .source {
+  border-left: 4px solid #c8d6d1;
+  margin-top: 12px;
+}
+.supply .source.chosen {
+  border-color: #b1491a;
+}
+.source .row {
+  margin-block: 8px;
+}
+.source .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 18px;
+}
+.metrics small,
+.source small {
+  display: block;
+}
+.supply .leaflet-bar a {
+  min-width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+@media (max-width: 760px) {
+  .source .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .supplyControls {
+    grid-template-columns: 100%;
+  }
+  .supply .source {
+    padding: 14px;
+  }
+}

@@ -1,4 +1,5 @@
 "use client";
+import Supply from "./supply";
 import Alerts from "./alerts";
 import Analytics from "./analytics";
 import Simulator from "./simulator";
@@ -125,6 +126,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [supply, showSupply] = useState(false);
   const [alerts, showAlerts] = useState(false);
   const [analytics, showAnalytics] = useState(false);
   const [sim, showSim] = useState(false);
@@ -355,6 +357,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showSupply(false);
                   showAlerts(false);
                   showAnalytics(false);
                   showSim(false);
@@ -373,7 +376,14 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && team.role !== "cashier" && alerts ? (
+          {team && current && supply ? (
+            <Supply
+              key={org}
+              org={org}
+              request={request}
+              back={() => showSupply(false)}
+            />
+          ) : team && current && team.role !== "cashier" && alerts ? (
             <Alerts
               key={org}
               org={org}
@@ -428,6 +438,30 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "regional_manager",
+                    "branch_manager",
+                    "warehouse_manager",
+                    "analyst",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showSupply(true);
+                        }}
+                      >
+                        Supply map →
+                      </button>
+                      <small>
+                        Locate stock and compare replenishment routes
+                      </small>
+                    </div>
+                  )}
                 {team && current && team.role !== "cashier" && (
                   <Alerts
                     key={org}

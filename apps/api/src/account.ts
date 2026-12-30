@@ -28,6 +28,11 @@ const actions = {
   ...catalogActions,
   ...inventoryActions,
   ...posActions,
+  supplyMap: z.strictObject({
+    ...org,
+    destinationId: z.uuid().optional(),
+    variantId: z.uuid().optional(),
+  }),
   alerts: z.strictObject({
     ...org,
     filter: z.enum(["active", "unread", "resolved"]).optional(),
