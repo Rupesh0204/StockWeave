@@ -1,4 +1,5 @@
 "use client";
+import Quality from "./quality";
 import Transfers, { type Draft } from "./transfers";
 import Supply from "./supply";
 import Alerts from "./alerts";
@@ -127,6 +128,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [quality, showQuality] = useState(false);
   const [draft, openTransfers] = useState<Draft>();
   const [supply, showSupply] = useState(false);
   const [alerts, showAlerts] = useState(false);
@@ -163,6 +165,7 @@ export default function Workspace({ api }: { api: string }) {
       if (!response.ok && response.status !== 401 && action.startsWith("pos")) {
         const code = (await response.json()).error?.code;
         const errors: Record<string, string> = {
+          RECALLED: "This batch has been recalled. Refresh your register.",
           PRICE_CHANGED:
             "Price or product changed. Remove the affected line and add it again.",
           INSUFFICIENT:
@@ -189,6 +192,8 @@ export default function Workspace({ api }: { api: string }) {
         [
           "transfers",
           "transferUpdate",
+          "quality",
+          "qualityUpdate",
           "inventory",
           "stockHistory",
           "stockCheck",
@@ -197,6 +202,10 @@ export default function Workspace({ api }: { api: string }) {
       ) {
         const code = (await response.json()).error?.code;
         const errors: Record<string, string> = {
+          RECALLED:
+            "This batch is under recall. Check Quality & recalls before proceeding.",
+          ALREADY_EXISTS:
+            "A recall is already active for this batch. Refresh for details.",
           COMMITTED:
             "This stock belongs to an active shipment. Use Transfers to cancel or receive it.",
           ROUTE: "This route is no longer configured.",
@@ -218,20 +227,24 @@ export default function Workspace({ api }: { api: string }) {
         };
         if (response.status !== 401)
           throw Error(
-            (action === "transferUpdate" &&
-              (
-                {
-                  ACCESS_DENIED:
-                    "Check your role. Only another authorized manager can approve.",
-                  INSUFFICIENT:
-                    "Not enough stock after minimum and expiry checks.",
-                  STALE: "Transfer changed. Refresh to see its latest status.",
-                  INVALID_SCOPE:
-                    "Check batch quantities, disputed balance and note.",
-                  EXPIRED:
-                    "Batch expires before arrival. Cancel the reservation and request again.",
-                } as Record<string, string>
-              )[code]) ||
+            (action === "qualityUpdate" && code === "STALE"
+              ? "Batch changed. Refresh and review quantities. Reject stale disposal requests and submit a new one."
+              : "") ||
+              (action === "transferUpdate" &&
+                (
+                  {
+                    ACCESS_DENIED:
+                      "Check your role. Only another authorized manager can approve.",
+                    INSUFFICIENT:
+                      "Not enough stock after minimum and expiry checks.",
+                    STALE:
+                      "Transfer changed. Refresh to see its latest status.",
+                    INVALID_SCOPE:
+                      "Check batch quantities, disputed balance and note.",
+                    EXPIRED:
+                      "Batch expires before arrival. Cancel the reservation and request again.",
+                  } as Record<string, string>
+                )[code]) ||
               errors[code] ||
               "Inventory is unavailable. Retry the same request.",
           );
@@ -386,6 +399,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showQuality(false);
                   openTransfers(undefined);
                   showSupply(false);
                   showAlerts(false);
@@ -406,7 +420,14 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && draft ? (
+          {team && current && team.role !== "cashier" && quality ? (
+            <Quality
+              key={org}
+              org={org}
+              request={request}
+              back={() => showQuality(false)}
+            />
+          ) : team && current && draft ? (
             <Transfers
               key={org}
               org={org}
@@ -484,6 +505,21 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team && current && team.role !== "cashier" && (
+                  <div className="row">
+                    <button
+                      onClick={() => {
+                        tell("");
+                        showQuality(true);
+                      }}
+                    >
+                      Quality & recalls →
+                    </button>
+                    <small>
+                      Inspect batches, review defects and manage recalls
+                    </small>
+                  </div>
+                )}
                 {team &&
                   current &&
                   [

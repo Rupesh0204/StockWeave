@@ -55,6 +55,11 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (action === "quality" || action === "qualityUpdate") {
+    const [row] =
+      await client`select bia.quality_api(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (action === "transfers" || action === "transferUpdate") {
     const [row] =
       await client`select bia.transfers_api(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;

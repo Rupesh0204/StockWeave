@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import "./alerts.css";
 
 const causes = {
+  recall: "Active batch recall",
   stockout: "Out of stock",
   low: "Low stock",
   expiring: "Expiring within 7 days",

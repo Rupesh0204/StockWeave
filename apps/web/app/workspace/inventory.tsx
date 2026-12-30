@@ -74,6 +74,10 @@ type Props = {
   back: () => void;
 };
 const labels: Record<string, string> = {
+  recallOpen: "Batch recalled",
+  recallClose: "Recall closed",
+  recallHold: "Recall quarantine",
+  dispose: "Approved disposal",
   transferReserve: "Transfer reservation",
   transferRelease: "Transfer cancellation",
   dispatch: "Shipment dispatched",

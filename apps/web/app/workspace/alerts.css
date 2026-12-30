@@ -48,3 +48,8 @@
     font-size: 14px;
   }
 }
+.alerts [data-level="Critical"] {
+  border-left-color: #a61c37;
+  background: #fff4f3;
+  color: #86172e;
+}

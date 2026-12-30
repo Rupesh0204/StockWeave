@@ -170,6 +170,33 @@ try {
   console.log(
     "Only one of two simultaneous approvals reserved the final unit.",
   );
+  const sourceLot = (await read()).lots[0];
+  await Promise.all([
+    dispatch(sql, org, "qualityUpdate", {
+      ...scope,
+      lotId: sourceLot.id,
+      revision: sourceLot.revision,
+      action: "recall",
+      requestId: crypto.randomUUID(),
+      note: "Concurrent receipt check",
+    }),
+    apply(move("receipt", 2, { locationId: staff, batch: "X" })),
+  ]);
+  const quality = await dispatch(sql, org, "quality", { organizationId: org });
+  assert.equal(quality.lots.length, 2);
+  assert.ok(
+    quality.lots.every(
+      (l: { recall: string; available: number }) =>
+        l.recall && l.available === 0,
+    ),
+  );
+  assert.equal(
+    quality.lots.find((l: { site: string }) => l.site === staff).quarantine,
+    2,
+  );
+  console.log(
+    "Concurrent recall and first receipt at another site left no sellable recalled units.",
+  );
 } finally {
   if (server.listening) server.close();
   await sql.end();

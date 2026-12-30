@@ -34,7 +34,39 @@ const decision = {
   revision: z.int().positive(),
 };
 const amount = z.number().min(0).max(1000000);
+const qualityBase = {
+  ...transfer,
+  note: z.string().trim().min(1).max(300),
+  locationId: z.uuid(),
+  lotId: z.uuid(),
+};
+const qualityLot = { ...qualityBase, revision: z.int().nonnegative() };
 const actions = {
+  quality: z.strictObject(org),
+  qualityUpdate: z.discriminatedUnion("action", [
+    z.strictObject({ ...qualityLot, action: z.literal("recall") }),
+    z.strictObject({
+      ...qualityLot,
+      action: z.literal("close"),
+      recallId: z.uuid(),
+    }),
+    z.strictObject({
+      ...qualityLot,
+      action: z.enum(["quarantine", "clear", "rejectInspection", "damage"]),
+      quantity: amount.positive(),
+    }),
+    z.strictObject({
+      ...qualityLot,
+      action: z.literal("dispose"),
+      quantity: amount.positive(),
+      bucket: z.enum(["damaged", "quarantine", "expired"]),
+    }),
+    z.strictObject({
+      ...qualityBase,
+      action: z.enum(["approve", "reject"]),
+      reviewId: z.uuid(),
+    }),
+  ]),
   transfers: z.strictObject(org),
   transferUpdate: z.discriminatedUnion("action", [
     z.strictObject({
@@ -134,6 +166,7 @@ export function accountRouter(db?: Partial<AccountStore>) {
             } as Record<string, string>
           )[code],
         );
+      if (code === "P1301") return fail(409, "RECALLED");
       if (code && posErrors[code]) return fail(409, posErrors[code]);
       if (code && stockConflicts[code]) return fail(409, stockConflicts[code]);
       if (code === "42501") return fail(403, "ACCESS_DENIED");
