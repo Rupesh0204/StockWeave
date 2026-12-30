@@ -23,7 +23,41 @@ const scope = {
   regionId: z.uuid().optional(),
   locationId: z.uuid().optional(),
 };
+const transfer = {
+  ...org,
+  requestId: z.uuid(),
+  note: z.string().trim().max(300),
+};
+const decision = {
+  ...transfer,
+  transferId: z.uuid(),
+  revision: z.int().positive(),
+};
+const amount = z.number().min(0).max(1000000);
 const actions = {
+  transfers: z.strictObject(org),
+  transferUpdate: z.discriminatedUnion("action", [
+    z.strictObject({
+      ...transfer,
+      action: z.literal("request"),
+      quantity: amount.positive(),
+      sourceId: z.uuid(),
+      destinationId: z.uuid(),
+      variantId: z.uuid(),
+    }),
+    z.strictObject({
+      ...decision,
+      action: z.enum(["approve", "reject", "cancel", "dispatch"]),
+    }),
+    z.strictObject({
+      ...decision,
+      action: z.literal("receive"),
+      lotId: z.uuid(),
+      accepted: amount,
+      held: amount,
+      disputed: amount,
+    }),
+  ]),
   ...networkActions,
   ...catalogActions,
   ...inventoryActions,
@@ -88,6 +122,18 @@ export function accountRouter(db?: Partial<AccountStore>) {
       res.json({ data: result });
     } catch (error) {
       const code = (error as { code?: string }).code;
+      if (code && ["P1201", "P1202", "P1203", "P1204"].includes(code))
+        return fail(
+          409,
+          (
+            {
+              P1201: "COMMITTED",
+              P1202: "ROUTE",
+              P1203: "CAPACITY",
+              P1204: "BATCH_CONFLICT",
+            } as Record<string, string>
+          )[code],
+        );
       if (code && posErrors[code]) return fail(409, posErrors[code]);
       if (code && stockConflicts[code]) return fail(409, stockConflicts[code]);
       if (code === "42501") return fail(403, "ACCESS_DENIED");

@@ -96,3 +96,28 @@
     padding: 14px;
   }
 }
+.mapFrame {
+  position: relative;
+}
+.workspace .osmCredit {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: #fff;
+  color: #054f52;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.supply .mapMode {
+  justify-content: flex-start;
+  margin-bottom: 12px;
+  gap: 6px;
+}
+.mapMode button {
+  padding-inline: 10px;
+}
+.mapMode button[aria-pressed="false"] {
+  background: #edf3f2;
+  color: var(--deep);
+}

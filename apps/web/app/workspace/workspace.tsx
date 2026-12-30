@@ -1,4 +1,5 @@
 "use client";
+import Transfers, { type Draft } from "./transfers";
 import Supply from "./supply";
 import Alerts from "./alerts";
 import Analytics from "./analytics";
@@ -126,6 +127,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [draft, openTransfers] = useState<Draft>();
   const [supply, showSupply] = useState(false);
   const [alerts, showAlerts] = useState(false);
   const [analytics, showAnalytics] = useState(false);
@@ -184,12 +186,24 @@ export default function Workspace({ api }: { api: string }) {
       }
       if (
         !response.ok &&
-        ["inventory", "stockHistory", "stockCheck", "stockMove"].includes(
-          action,
-        )
+        [
+          "transfers",
+          "transferUpdate",
+          "inventory",
+          "stockHistory",
+          "stockCheck",
+          "stockMove",
+        ].includes(action)
       ) {
         const code = (await response.json()).error?.code;
         const errors: Record<string, string> = {
+          COMMITTED:
+            "This stock belongs to an active shipment. Use Transfers to cancel or receive it.",
+          ROUTE: "This route is no longer configured.",
+          CAPACITY:
+            "The destination lacks room for this quantity, including approved transfers.",
+          BATCH_CONFLICT:
+            "The destination batch has a different expiry or cost. Check Inventory before dispatch.",
           KEY_REUSED: "This request was already used for another change.",
           SITE_INACTIVE: "This location is paused or closed.",
           STALE: "The balance or review changed. Refresh and try again.",
@@ -204,7 +218,22 @@ export default function Workspace({ api }: { api: string }) {
         };
         if (response.status !== 401)
           throw Error(
-            errors[code] || "Inventory is unavailable. Retry the same request.",
+            (action === "transferUpdate" &&
+              (
+                {
+                  ACCESS_DENIED:
+                    "Check your role. Only another authorized manager can approve.",
+                  INSUFFICIENT:
+                    "Not enough stock after minimum and expiry checks.",
+                  STALE: "Transfer changed. Refresh to see its latest status.",
+                  INVALID_SCOPE:
+                    "Check batch quantities, disputed balance and note.",
+                  EXPIRED:
+                    "Batch expires before arrival. Cancel the reservation and request again.",
+                } as Record<string, string>
+              )[code]) ||
+              errors[code] ||
+              "Inventory is unavailable. Retry the same request.",
           );
       }
       if (response.status === 401) location.replace("/login");
@@ -357,6 +386,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  openTransfers(undefined);
                   showSupply(false);
                   showAlerts(false);
                   showAnalytics(false);
@@ -376,8 +406,24 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && supply ? (
+          {team && current && draft ? (
+            <Transfers
+              key={org}
+              org={org}
+              request={request}
+              draft={draft}
+              back={() => openTransfers(undefined)}
+            />
+          ) : team && current && supply ? (
             <Supply
+              plan={
+                team.role === "analyst"
+                  ? undefined
+                  : (d) => {
+                      showSupply(false);
+                      openTransfers(d);
+                    }
+              }
               key={org}
               org={org}
               request={request}
@@ -438,6 +484,29 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "regional_manager",
+                    "branch_manager",
+                    "warehouse_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          openTransfers({});
+                        }}
+                      >
+                        Transfers →
+                      </button>
+                      <small>
+                        Request stock, dispatch shipments and record deliveries
+                      </small>
+                    </div>
+                  )}
                 {team &&
                   current &&
                   [

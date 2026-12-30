@@ -45,7 +45,9 @@ export default function Supply({
   org,
   request,
   back,
+  plan,
 }: {
+  plan?: (draft: import("./transfers").Draft) => void;
   org: string;
   request: (action: string, payload: object) => Promise<unknown>;
   back: () => void;
@@ -335,6 +337,21 @@ export default function Supply({
               </div>
               {s.departure && s.arrival ? (
                 <>
+                  {plan && item && valid && supply(s) > 0 && (
+                    <button
+                      className="mt-3"
+                      onClick={() =>
+                        plan({
+                          sourceId: s.id,
+                          destinationId: target.id,
+                          variantId: item.id,
+                          quantity: Math.min(wanted, supply(s)),
+                        })
+                      }
+                    >
+                      Plan transfer · {Math.min(wanted, supply(s))} {item.unit}
+                    </button>
+                  )}
                   <div>Dispatch {local(s.departure, s.zone)}</div>
                   <div>Estimated arrival {local(s.arrival, target.zone)}</div>
                   {item && (

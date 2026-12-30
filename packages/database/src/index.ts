@@ -55,6 +55,11 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (action === "transfers" || action === "transferUpdate") {
+    const [row] =
+      await client`select bia.transfers_api(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (action === "supplyMap") {
     const [row] =
       await client`select bia.supply_map(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;

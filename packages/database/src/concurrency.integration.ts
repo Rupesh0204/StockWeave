@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import assert from "node:assert/strict";
 import postgres from "postgres";
-import { fixture, move, org, scope } from "./stock-fixture.ts";
+import { fixture, move, org, scope, staff } from "./stock-fixture.ts";
 const bin = process.env.PG_BIN || "";
 const server = createServer();
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -134,6 +134,42 @@ try {
   assert.equal(inbox.active, 1);
   assert.equal(inbox.items[0].cause, "stockout");
   console.log("Two workers processed one stockout from the final sale.");
+  await sql`update bia.memberships set staff_role='branch_manager',location_id=${staff} where user_id=${staff}`;
+  await sql`insert into bia.supply_links values(${org},${org},${staff},8)`;
+  await apply(move("receipt", 1, { batch: "X" }));
+  const request = () =>
+    dispatch(sql, staff, "transferUpdate", {
+      organizationId: org,
+      action: "request",
+      requestId: crypto.randomUUID(),
+      sourceId: org,
+      destinationId: staff,
+      variantId: org,
+      quantity: 1,
+      note: "",
+    });
+  const orders = await Promise.all([request(), request()]);
+  const reserve = await Promise.allSettled(
+    orders.map((o) =>
+      dispatch(sql, org, "transferUpdate", {
+        organizationId: org,
+        action: "approve",
+        transferId: o.id,
+        requestId: crypto.randomUUID(),
+        revision: 1,
+        note: "",
+      }),
+    ),
+  );
+  assert.equal(reserve.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(
+    reserve.find((r) => r.status === "rejected")?.reason.code,
+    "P6007",
+  );
+  assert.equal((await read()).lots[0].reserved, 1);
+  console.log(
+    "Only one of two simultaneous approvals reserved the final unit.",
+  );
 } finally {
   if (server.listening) server.close();
   await sql.end();

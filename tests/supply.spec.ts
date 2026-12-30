@@ -27,6 +27,12 @@ test("map renders offline and ranks feasible supply, with list fallback and capa
  `,
     },
   });
+  await page.route("https://tile.openstreetmap.org/**", (r) =>
+    r.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>',
+    }),
+  );
   await page.setContent(
     '<main class="workspace"><fieldset id="root"></fieldset></main>',
   );
@@ -40,6 +46,9 @@ test("map renders offline and ranks feasible supply, with list fallback and capa
     });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   await expect(page.locator(".supplyPin")).toHaveCount(3);
+  await expect(page.locator(".leaflet-tile-loaded").first()).toBeVisible();
+  await expect(page.getByText("© OpenStreetMap contributors")).toBeVisible();
+  await page.getByRole("button", { name: "Offline outlines" }).click();
   await expect(
     page.locator(".leaflet-overlay-pane path").first(),
   ).toBeAttached();
@@ -67,4 +76,11 @@ test("map renders offline and ranks feasible supply, with list fallback and capa
     .getByRole("button")
     .click();
   await expect(page.locator(".supplyFocus")).toContainText("Pune");
+  await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+  await page.getByRole("button", { name: "Streets", exact: true }).click();
+  await page.locator(".leaflet-control-zoom-in").click();
+  await expect(page.getByText(/Street tiles unavailable/)).toBeVisible();
+  await expect(
+    page.locator(".leaflet-overlay-pane path").first(),
+  ).toBeAttached();
 });

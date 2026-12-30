@@ -1,0 +1,39 @@
+.ship {
+  margin-top: 20px;
+}
+.ship .row {
+  margin: 16px 0;
+  justify-content: flex-start;
+}
+.ship > .row,
+.ship section > .row:first-child {
+  justify-content: space-between;
+}
+.shipForm {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.ship button[aria-pressed="false"] {
+  background: #e1ede7;
+  color: var(--deep);
+}
+.ship b {
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: #d9f2e6;
+  text-transform: capitalize;
+}
+.ship [role="alert"] {
+  color: #a73619;
+}
+.ship [role="status"] {
+  color: var(--lagoon);
+}
+.ship article {
+  margin-top: 14px;
+}
+@media (max-width: 680px) {
+  .shipForm {
+    grid-template-columns: 100%;
+  }
+}

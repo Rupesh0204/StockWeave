@@ -16,6 +16,8 @@ export function SupplyMap({
   selected: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const [streets, setStreets] = useState(true);
+  const [unavailable, warn] = useState(false);
   const [error, fail] = useState(false);
   const [revision, reset] = useState(0);
   const highlight = useRef<(id: string) => void>(() => {});
@@ -45,25 +47,48 @@ export function SupplyMap({
         scrollWheelZoom: false,
         attributionControl: false,
         minZoom: 1,
-        maxZoom: 16,
+        maxZoom: 19,
       });
       map = m;
-      L.geoJSON(topo.feature(world, world.objects.countries), {
-        interactive: false,
-        style: {
-          color: "#99b7aa",
-          fillColor: "#f7f6e9",
-          fillOpacity: 1,
-          weight: 1,
-        },
-      }).addTo(m);
+      if (streets) {
+        const tiles = L.tileLayer(
+          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+          {
+            minZoom: 1,
+            maxZoom: 19,
+            referrerPolicy: "strict-origin-when-cross-origin",
+            updateWhenIdle: true,
+            keepBuffer: 1,
+          },
+        );
+        tiles.once("tileerror", () => {
+          if (active) {
+            warn(true);
+            setStreets(false);
+          }
+        });
+        tiles.addTo(m);
+      } else
+        L.geoJSON(topo.feature(world, world.objects.countries), {
+          interactive: false,
+          style: {
+            color: "#99b7aa",
+            fillColor: "#f7f6e9",
+            fillOpacity: 1,
+            weight: 1,
+          },
+        }).addTo(m);
       const points = new Map<string, [number, number]>();
       for (const s of sites)
         if (s.lat !== null && s.lng !== null) points.set(s.id, [s.lat, s.lng]);
       const target = points.get(destination);
       const bounds = L.latLngBounds([...points.values()]);
       const fit = () =>
-        m.fitBounds(bounds, { padding: [35, 35], maxZoom: 10, animate: false });
+        m.fitBounds(bounds, {
+          padding: [35, 35],
+          maxZoom: streets ? 15 : 10,
+          animate: false,
+        });
       fit();
       observer = new ResizeObserver(() => {
         m.invalidateSize({ pan: false });
@@ -134,7 +159,7 @@ export function SupplyMap({
       observer?.disconnect();
       map?.remove();
     };
-  }, [sites, destination, pick, revision]);
+  }, [sites, destination, pick, revision, streets]);
   const missing = sites.filter((s) => s.lat === null || s.lng === null).length;
   if (missing === sites.length)
     return (
@@ -145,14 +170,60 @@ export function SupplyMap({
     );
   return (
     <div>
-      <div
-        ref={root}
-        className="supplyCanvas"
-        role="region"
-        aria-label="Supply network map"
-      />
+      <div className="row mapMode">
+        <button
+          aria-pressed={streets}
+          onClick={() => {
+            warn(false);
+            setStreets(true);
+          }}
+        >
+          Streets
+        </button>
+        <button
+          aria-pressed={!streets}
+          onClick={() => {
+            warn(false);
+            setStreets(false);
+          }}
+        >
+          Offline outlines
+        </button>
+      </div>
+      {unavailable && (
+        <p role="status">
+          Street tiles unavailable. Showing country outlines. Select Streets to
+          retry.
+        </p>
+      )}
+      <div className="mapFrame">
+        <div
+          ref={root}
+          className="supplyCanvas"
+          role="region"
+          aria-label="Supply network map"
+        />
+        {streets && (
+          <a
+            className="osmCredit"
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+          >
+            © OpenStreetMap contributors
+          </a>
+        )}
+      </div>
       <div className="row">
-        <small>Country outlines · Natural Earth / World Atlas</small>
+        <small>
+          {streets ? (
+            <a href="https://www.openstreetmap.org/fixthemap">
+              Report a map issue
+            </a>
+          ) : (
+            "Country outlines · Natural Earth / World Atlas"
+          )}
+        </small>
         <button
           className="link"
           onClick={() => {
