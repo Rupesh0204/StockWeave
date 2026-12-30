@@ -1,0 +1,30 @@
+.imports,
+.saleQueue {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.imports pre,
+.imports textarea {
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  background: #f1f7f5;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  font: 14px/1.5 monospace;
+}
+.imports textarea {
+  width: 100%;
+  resize: vertical;
+}
+.imports label {
+  margin: 14px 0;
+}
+.imports summary,
+.saleQueue summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+  color: var(--deep);
+}

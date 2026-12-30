@@ -30,9 +30,10 @@ test("product identifiers and exact invoice rounding", () => {
     total: 1414,
   });
 });
-test("label round trip, scan without deduction, payment and printable receipt", async ({
-  page,
-}) => {
+async function register(
+  page: import("@playwright/test").Page,
+  operator = "cashier",
+) {
   const bundle = await build({
     bundle: true,
     write: false,
@@ -53,10 +54,12 @@ test("label round trip, scan without deduction, payment and printable receipt", 
  if(action==="posRegister")return {date:"2026-12-29",operating:data.locationId!=="paused",manager:true,pending:[],items:[item,{...item,id:"empty",name:"Sold out",sku:"SW-02",barcode:null,available:0}]}
  if(action==="posHistory")return {receipts:[],summary:[],count:0}
  window.orders.push(data)
+ if(window.problem==="lost")throw Error("No response")
+ if(window.problem==="conflict")throw Object.assign(Error("Insufficient stock"),{rejected:true})
  const line=data.items[0]
  return {...data,id:"sale",date:"2026-12-29",created:"2026-12-29T12:00:00Z",timezone:"Asia/Kolkata",company:"Aster",outlet:"West",cashier:"Ana",currency:"INR",number:42,subtotal:998,total:998,discount:0,refund:0,tax:0,lines:[{...item,...line,total:998,direction:"sold"}]}
  }
- createRoot(document.getElementById("root")).render(<Pos org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"paused",name:"Paused",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} request={request} back={()=>{}}/>)
+ createRoot(document.getElementById("root")).render(<Pos operator={${JSON.stringify(operator)}} org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"paused",name:"Paused",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} request={request} back={()=>{}}/>)
  `,
     },
   });
@@ -79,6 +82,12 @@ test("label round trip, scan without deduction, payment and printable receipt", 
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
   const add = page.getByRole("button", { name: "+ Add", exact: true });
+  return { add, click };
+}
+test("label round trip, scan without deduction, payment and printable receipt", async ({
+  page,
+}) => {
+  const { add, click } = await register(page);
   await expect(
     page.getByRole("button", { name: "Out of stock" }),
   ).toBeDisabled();
@@ -154,4 +163,62 @@ test("label round trip, scan without deduction, payment and printable receipt", 
   expect(
     await page.evaluate(() => document.body.scrollWidth),
   ).toBeLessThanOrEqual(375);
+});
+test("offline sales replay using one key and pause on conflicts", async ({
+  page,
+  context,
+}) => {
+  const { add, click } = await register(page);
+  await expect(add).toBeEnabled();
+  await context.setOffline(true);
+  await add.click();
+  await page.getByRole("checkbox").check();
+  await click("Queue settled sale");
+  await expect(page.getByText("Pending sales (1)")).toBeVisible();
+  expect(await page.evaluate("window.orders.length")).toBe(0);
+  await page.evaluate('window.problem="lost"');
+  await context.setOffline(false);
+  await expect(page.getByText(/Sync paused/)).toBeVisible();
+  await page.evaluate("window.problem=null");
+  await click("Retry sync");
+  await expect(page.getByText(/sale\(s\) synced/)).toBeVisible();
+  expect(await page.evaluate("window.orders.length")).toBe(2);
+  expect(
+    await page.evaluate(
+      "window.orders[0].requestId===window.orders[1].requestId",
+    ),
+  ).toBe(true);
+  await page.evaluate('window.problem="conflict"');
+  await add.click();
+  await page.getByRole("checkbox").check();
+  await click("Complete sale");
+  await page.locator(".saleQueue summary").click();
+  await expect(page.locator(".saleQueue [role=alert]")).toContainText(
+    "Insufficient stock",
+  );
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(
+    await page.evaluate(() => document.body.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  page.on("dialog", (dialog) => dialog.accept());
+  await click("Remove reconciled entry");
+  await expect(page.locator(".saleQueue")).toHaveCount(0);
+});
+test("ambiguous checkout survives navigation and stays private to its original cashier", async ({
+  page,
+}) => {
+  const { add, click } = await register(page);
+  await page.evaluate('window.problem="lost"');
+  await add.click();
+  await page.getByRole("checkbox").check();
+  await click("Complete sale");
+  await expect(page.getByText("Pending sales (1)")).toBeVisible();
+  const id = await page.evaluate("window.orders[0].requestId");
+  await register(page, "another-user");
+  await expect(page.getByLabel("Scan or search")).toBeVisible();
+  await expect(page.locator(".saleQueue")).toHaveCount(0);
+  expect(await page.evaluate("window.orders.length")).toBe(0);
+  await register(page);
+  await expect(page.getByText(/sale\(s\) synced/)).toBeVisible();
+  expect(await page.evaluate("window.orders[0].requestId")).toBe(id);
 });

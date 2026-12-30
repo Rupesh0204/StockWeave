@@ -1,3 +1,5 @@
+import { reportInput, runReport } from "./reports.js";
+import { integrationActions } from "./integrations.js";
 import { scenarioInput, runScenario } from "./scenario.js";
 import { ask, assistantInput } from "./assistant.js";
 import { recommendInput, recommend } from "./recommend.js";
@@ -56,6 +58,8 @@ const qualityBase = {
 const qualityLot = { ...qualityBase, revision: z.int().nonnegative() };
 const actions = {
   ...forecastActions,
+  ...integrationActions,
+  report: reportInput,
   scenario: scenarioInput,
   assistant: assistantInput,
   impact: impactInput,
@@ -192,7 +196,7 @@ export const accountActions = Object.keys(actions);
 export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
   const router = Router();
   router.use(
-    ["/saveProduct", "/importProducts", "/posCommit"],
+    ["/saveProduct", "/importProducts", "/posCommit", "/importEvent"],
     json({ limit: "256kb" }),
   );
   router.use(json({ limit: "8kb" }));
@@ -207,6 +211,16 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
     const input = actions[action as keyof typeof actions].safeParse(req.body);
     if (!input.success) return fail(422, "INVALID_INPUT");
     try {
+      if (action === "report") {
+        const data = await runReport(
+          db.account,
+          res.locals.user.id,
+          reportInput.parse(input.data),
+          intelligence,
+        );
+        res.json({ data });
+        return;
+      }
       if (action === "scenario") {
         const data = await runScenario(
           db.account,
@@ -284,6 +298,7 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
             } as Record<string, string>
           )[code],
         );
+      if (code === "P2101") return fail(422, "UNKNOWN_SKU");
       if (code === "P1901") return fail(409, "STALE_TASK");
       if (code === "P1301") return fail(409, "RECALLED");
       if (code && posErrors[code]) return fail(409, posErrors[code]);

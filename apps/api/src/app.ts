@@ -1,3 +1,5 @@
+import { integrationActions } from "./integrations.js";
+import { reportInput } from "./reports.js";
 import { accountRouter, accountActions, type AccountStore } from "./account.js";
 import cors from "cors";
 import { requireUser, identity, type AuthConfig } from "./auth.js";
@@ -65,6 +67,45 @@ export function createApp(
         },
       },
       paths: {
+        ...Object.fromEntries(
+          Object.entries({ ...integrationActions, report: reportInput }).map(
+            ([action, schema]) => [
+              "/api/v1/account/" + action,
+              {
+                post: {
+                  summary:
+                    action === "report"
+                      ? "Generate a scoped report"
+                      : action === "importHistory"
+                        ? "Last 50 posted imports"
+                        : "Preview or post one sale or stock receipt",
+                  description:
+                    action === "importEvent"
+                      ? "Use preview true to validate first. Keep source and eventId stable per location, including retries. An identical replay returns duplicate. A changed event with the same reference fails. Price is in minor currency units. Rates are basis points. Events post on the current local business date."
+                      : "Uses the signed-in user's organization and location permissions.",
+                  security: [{ bearerAuth: [] }],
+                  requestBody: {
+                    required: true,
+                    content: {
+                      "application/json": {
+                        schema: z.toJSONSchema(schema, { io: "input" }),
+                      },
+                    },
+                  },
+                  responses: {
+                    200: { description: "Scoped result in data" },
+                    401: { description: "Sign in required" },
+                    403: { description: "Access denied" },
+                    409: {
+                      description: "Conflicting reference, stock or price",
+                    },
+                    422: { description: "Invalid fields or SKU" },
+                  },
+                },
+              },
+            ],
+          ),
+        ),
         "/api/v1/account/{action}": {
           post: {
             security: [{ bearerAuth: [] }],

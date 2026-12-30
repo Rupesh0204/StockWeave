@@ -1,5 +1,7 @@
 "use client";
 import Tasks, { type TaskLink } from "./tasks";
+import Reports from "./reports";
+import Integrations from "./integrations";
 import Scenarios from "./scenarios";
 import Assistant from "./assistant";
 import Impact from "./impact";
@@ -135,6 +137,8 @@ function Activity({ items }: { items: Entry[] }) {
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
   const [tasks, showTasks] = useState<TaskLink>();
+  const [reports, showReports] = useState(false);
+  const [imports, showImports] = useState(false);
   const [scenarios, showScenarios] = useState(false);
   const [assistant, showAssistant] = useState(false);
   const [impact, showImpact] = useState(false);
@@ -152,12 +156,13 @@ export default function Workspace({ api }: { api: string }) {
   const [network, showNetwork] = useState(false);
   const [team, setTeam] = useState<Team>();
   const [org, select] = useState("");
+  const [operator, identify] = useState("");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, tell] = useState("");
   const [revision, reload] = useState(0);
   const request = useCallback(
-    async (action: string, data: object = {}) => {
+    async (action: string, data: object = {}, expectedUser?: string) => {
       const {
         data: { session },
       } = await browser().auth.getSession();
@@ -165,6 +170,8 @@ export default function Workspace({ api }: { api: string }) {
         location.replace("/login");
         throw Error("Please sign in again.");
       }
+      if (expectedUser && session.user.id !== expectedUser)
+        throw Error("Sign in as the cashier who recorded this sale.");
       const response = await fetch(api + "/api/v1/account/" + action, {
         method: "POST",
         headers: {
@@ -172,6 +179,7 @@ export default function Workspace({ api }: { api: string }) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(data),
+        signal: expectedUser ? AbortSignal.timeout(25000) : undefined,
         cache: "no-store",
       });
       if (
@@ -190,6 +198,31 @@ export default function Workspace({ api }: { api: string }) {
                 : response.status === 422
                   ? "Check the task fields and include a note for this action."
                   : "Could not load or save tasks. Refresh before retrying.",
+        );
+      }
+      if (
+        !response.ok &&
+        action.startsWith("import") &&
+        response.status !== 401
+      ) {
+        const code = (await response.json()).error?.code;
+        throw Error(
+          (
+            {
+              UNKNOWN_SKU: "Unknown or inactive SKU.",
+              KEY_REUSED:
+                "This reference already has different data. Check import history.",
+              PRICE_CHANGED: "Price or currency does not match the catalog.",
+              ACCESS_DENIED: "Check your role and location.",
+              INSUFFICIENT: "Not enough sellable stock.",
+              INVALID_INPUT: "Invalid data. Check the JSON template.",
+              INVALID_SCOPE: "Check quantity, unit and expiry.",
+              EXPIRY_CONFLICT: "Expiry conflicts with the existing batch.",
+              SITE_INACTIVE: "This location is not operating.",
+              RECALLED: "Batch is under recall.",
+            } as Record<string, string>
+          )[code] ||
+            "Import unavailable. Retry with the same event references.",
         );
       }
       if (!response.ok && response.status !== 401 && action.startsWith("pos")) {
@@ -212,9 +245,15 @@ export default function Workspace({ api }: { api: string }) {
             "Check quantities, discount, tax and payment confirmation.",
           INVALID_SCOPE: "Check quantities and units.",
         };
-        throw Error(
-          errors[code] ||
-            "Could not confirm this operation. Check receipts before retrying.",
+        throw Object.assign(
+          Error(
+            errors[code] ||
+              "Could not confirm this operation. Check receipts before retrying.",
+          ),
+          {
+            rejected:
+              [409, 422].includes(response.status) && code !== "KEY_REUSED",
+          },
         );
       }
       if (
@@ -339,7 +378,10 @@ export default function Workspace({ api }: { api: string }) {
       data: { subscription },
     } = auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") location.replace("/login");
-      if (session) setEmail(session.user.email || "");
+      if (session) {
+        identify(session.user.id);
+        setEmail(session.user.email || "");
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -452,6 +494,8 @@ export default function Workspace({ api }: { api: string }) {
                   showQuality(false);
                   openTransfers(undefined);
                   showSupply(false);
+                  showReports(false);
+                  showImports(false);
                   showScenarios(false);
                   showTasks(undefined);
                   showAlerts(false);
@@ -479,6 +523,24 @@ export default function Workspace({ api }: { api: string }) {
               request={request}
               link={tasks}
               back={() => showTasks(undefined)}
+            />
+          ) : team && current && reports ? (
+            <Reports
+              org={org}
+              key={org}
+              company={current.name}
+              sites={team.locations}
+              warehouse={team.role === "warehouse_manager"}
+              request={request}
+              back={() => showReports(false)}
+            />
+          ) : team && current && imports ? (
+            <Integrations
+              key={org}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => showImports(false)}
             />
           ) : team && current && scenarios ? (
             <Scenarios
@@ -574,6 +636,7 @@ export default function Workspace({ api }: { api: string }) {
             <Simulator key={org} back={() => showSim(false)} />
           ) : team && current && pos ? (
             <Pos
+              operator={operator}
               key={org}
               org={org}
               sites={team.locations}
@@ -609,6 +672,51 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "analyst",
+                    "regional_manager",
+                    "branch_manager",
+                    "warehouse_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showReports(true);
+                        }}
+                      >
+                        Reports and exports →
+                      </button>
+                      <small>
+                        Review business performance and download reports
+                      </small>
+                    </div>
+                  )}
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "regional_manager",
+                    "branch_manager",
+                    "warehouse_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showImports(true);
+                        }}
+                      >
+                        External integrations →
+                      </button>
+                      <small>Preview and import sales and stock receipts</small>
+                    </div>
+                  )}
                 {team &&
                   current &&
                   [

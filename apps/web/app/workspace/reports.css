@@ -1,0 +1,98 @@
+.reportCenter {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.workspace .reportCenter form {
+  display: block;
+}
+.reportCenter fieldset,
+.reportMetrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.reportCenter input,
+.reportCenter select {
+  min-width: 0;
+  width: 100%;
+}
+.reportMetrics {
+  align-items: stretch;
+  margin: 20px 0;
+}
+.reportMetrics strong {
+  padding: 18px;
+  border-radius: 14px;
+  background: #e2f3ef;
+  color: var(--deep);
+  font-size: 18px;
+}
+.reportMetrics strong:first-child {
+  background: var(--deep);
+  color: white;
+}
+.reportCenter .row {
+  justify-content: start;
+  gap: 10px;
+}
+.reportGrid {
+  overflow: auto;
+  margin: 16px 0;
+  max-width: 100%;
+  max-height: 65vh;
+}
+.reportGrid table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+.reportGrid td,
+.reportGrid th {
+  padding: 12px 10px;
+  min-width: 110px;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+.reportGrid th {
+  background: #ecf6f3;
+  position: sticky;
+  top: 0;
+}
+.reportGrid tr:nth-child(even) {
+  background: #f6f9f8;
+}
+@media (max-width: 640px) {
+  .reportGrid table,
+  .reportGrid tbody,
+  .reportGrid tr {
+    display: block;
+  }
+  .reportGrid thead {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .reportGrid tr {
+    border: 1px solid var(--rule);
+    margin: 8px 0;
+    border-radius: 12px;
+  }
+  .reportGrid td {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    gap: 8px;
+    text-align: right;
+  }
+  .reportGrid td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    text-align: left;
+  }
+  .reportCenter .row button {
+    width: 100%;
+  }
+}

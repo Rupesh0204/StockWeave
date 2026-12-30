@@ -226,6 +226,35 @@ try {
   console.log(
     "Concurrent recall and first receipt at another site left no sellable recalled units.",
   );
+  const external = {
+    ...scope,
+    locationId: staff,
+    preview: false,
+    event: {
+      kind: "receipt",
+      source: "erp",
+      eventId: "R1",
+      batch: "UNIQUE",
+      quantity: 4,
+      sku: "SW-01",
+      expires: null,
+    },
+  };
+  const imports = await Promise.all(
+    [staff, org].map((actor) => dispatch(sql, actor, "importEvent", external)),
+  );
+  assert.deepEqual(imports.map((r) => r.status).sort(), [
+    "duplicate",
+    "posted",
+  ]);
+  const exported = await dispatch(sql, staff, "reportStock", {
+    organizationId: org,
+  });
+  assert.equal(exported.positions.length, 1);
+  assert.equal(exported.positions[0].available, 4);
+  console.log(
+    "Concurrent imports posted once and matched scoped inventory export.",
+  );
 } finally {
   if (server.listening) server.close();
   await sql.end();

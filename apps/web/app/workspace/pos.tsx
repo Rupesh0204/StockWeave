@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useQueue } from "./offline";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   fractional,
   rounded,
@@ -16,10 +23,15 @@ import { Invoice, Label, Scanner } from "./pos-tools";
 import "./pos.css";
 
 type Props = {
+  operator: string;
   org: string;
   sites: { id: string; name: string; kind: string }[];
   back: () => void;
-  request: (action: string, payload: object) => Promise<unknown>;
+  request: (
+    action: string,
+    payload: object,
+    operator?: string,
+  ) => Promise<unknown>;
 };
 type ReturnInfo = {
   originalId: string;
@@ -29,16 +41,18 @@ type ReturnInfo = {
 };
 const pages = ["Register", "Receipts", "Return requests"] as const;
 function Counter({
+  operator,
   org,
   site,
   request,
 }: {
   org: string;
   site: string;
+  operator: string;
   request: Props["request"];
 }) {
   const [tab, show] = useState<(typeof pages)[number]>("Register");
-  const [register, setRegister] = useState<Register>();
+  const [snapshot, setRegister] = useState<Register>();
   const [history, setHistory] = useState<History>();
   const [day, date] = useState("");
   const [page, go] = useState(0);
@@ -93,6 +107,25 @@ function Counter({
       active = false;
     };
   }, [org, site, tab, day, page, revision, request]);
+  const refresh = useCallback(() => {
+    setHistory(undefined);
+    reload((v) => v + 1);
+  }, []);
+  const queue = useQueue(org, site, operator, request, !!snapshot, refresh);
+  const register = snapshot && {
+    ...snapshot,
+    items: snapshot.items.map((item) => {
+      const held = queue.entries.reduce(
+        (sum, p) =>
+          sum + (p.payload.items.find((l) => l.id === item.id)?.quantity ?? 0),
+        0,
+      );
+      return {
+        ...item,
+        available: Math.max(0, Number((item.available - held).toFixed(3))),
+      };
+    }),
+  };
   const ready = !!register?.operating;
   useEffect(() => {
     if (
@@ -102,10 +135,7 @@ function Counter({
     )
       input.current?.focus({ preventScroll: true });
   }, [ready, tab]);
-  function refresh() {
-    setHistory(undefined);
-    reload((v) => v + 1);
-  }
+
   function clear() {
     update([]);
     reduce("0");
@@ -186,10 +216,32 @@ function Counter({
     if (last.current.payload !== signature)
       last.current = { payload: signature, id: crypto.randomUUID() };
     try {
-      const receipt = (await request("posCommit", {
-        ...payload,
-        requestId: last.current.id,
-      })) as Receipt & { requested?: boolean; rejected?: boolean };
+      const data = { ...payload, requestId: last.current.id };
+      const sale = "kind" in command && command.kind === "sale";
+      if (!queue.online && !sale)
+        throw Error("This operation requires a connection.");
+      const receipt = (
+        sale
+          ? await queue.submit(
+              data,
+              sums.total,
+              cart
+                .map(
+                  (l) =>
+                    (register?.items.find((i) => i.id === l.id)?.sku ?? l.id) +
+                    " × " +
+                    l.quantity,
+                )
+                .join(", "),
+            )
+          : await request("posCommit", data)
+      ) as (Receipt & { requested?: boolean; rejected?: boolean }) | null;
+      if (!receipt) {
+        last.current = { payload: "", id: "" };
+        clear();
+        tell("");
+        return;
+      }
       last.current = { payload: "", id: "" };
       if (receipt.requested || receipt.rejected) {
         navigate(receipt.rejected ? "Return requests" : "Receipts");
@@ -296,7 +348,8 @@ function Counter({
   );
   const due = sums.total - (exchange?.amount || 0);
   return (
-    <fieldset className="network pos" disabled={busy}>
+    <fieldset className="network pos" disabled={busy || queue.syncing}>
+      {queue.panel}
       <nav aria-label="Point of sale">
         {pages
           .filter((t) => t !== "Return requests" || register.manager)
@@ -588,7 +641,11 @@ function Counter({
                       )
                     }
                   >
-                    {exchange ? "Complete exchange" : "Complete sale"}
+                    {exchange
+                      ? "Complete exchange"
+                      : queue.online && !queue.entries.length
+                        ? "Complete sale"
+                        : "Queue settled sale"}
                   </button>
                   {cart.some(
                     (l) =>
@@ -812,7 +869,7 @@ function refundShare(
     part(Math.min(quantity, previous + Math.max(0, amount))) - part(previous)
   );
 }
-export default function Pos({ org, sites, back, request }: Props) {
+export default function Pos({ operator, org, sites, back, request }: Props) {
   const outlets = sites.filter((s) => s.kind === "outlet");
   const [site, select] = useState(outlets[0]?.id || "");
   return (
@@ -839,7 +896,13 @@ export default function Pos({ org, sites, back, request }: Props) {
         )}
       </div>
       {site ? (
-        <Counter key={site} site={site} org={org} request={request} />
+        <Counter
+          operator={operator}
+          key={operator + site}
+          site={site}
+          org={org}
+          request={request}
+        />
       ) : (
         <section>
           Add an outlet in Manage network or ask for an outlet assignment.

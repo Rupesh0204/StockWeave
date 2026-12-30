@@ -87,6 +87,33 @@ test("account requests use only the verified actor and reject forged fields", as
     expect(
       (await (await post("scenario", scenario)).json()).data.protectedRevenue,
     ).toBe(8000000);
+    const scope = { organizationId: id, locationId: id };
+    const incoming = {
+      ...scope,
+      preview: true,
+      event: {
+        kind: "receipt",
+        source: "ERP",
+        eventId: "1",
+        batch: "B",
+        expires: null,
+        quantity: 1,
+        sku: "shirt",
+      },
+    };
+    expect((await post("importEvent", { ...incoming, actor: id })).status).toBe(
+      422,
+    );
+    expect((await post("importEvent", incoming)).status).toBe(200);
+    expect(account).toHaveBeenCalledWith(id, "importEvent", {
+      ...incoming,
+      event: { ...incoming.event, sku: "SHIRT", source: "erp" },
+    });
+    account.mockRejectedValueOnce({ code: "42501" });
+    expect((await post("report", { ...scope, type: "inventory" })).status).toBe(
+      403,
+    );
+    expect((await post("reportStock", scope)).status).toBe(404);
     const task = {
       organizationId: id,
       taskId: id,
