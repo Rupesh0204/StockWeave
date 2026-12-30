@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import "./alerts.css";
 
 const causes = {
+  surge: "Sales surge",
+  decline: "Sales decline",
   recall: "Active batch recall",
   stockout: "Out of stock",
   low: "Low stock",
@@ -198,7 +200,14 @@ export default function Alerts({ org, request, open, toggle }: Props) {
                 </p>
                 <div>
                   {a.quantity} {a.unit}{" "}
-                  {supply ? "available · Minimum " + a.minimum : "affected"}
+                  {supply
+                    ? "available · Minimum " + a.minimum
+                    : a.cause === "surge" || a.cause === "decline"
+                      ? "sold"
+                      : "affected"}
+                  {(a.cause === "surge" || a.cause === "decline") && (
+                    <> · Usual sales {a.minimum} · See Demand signals</>
+                  )}
                   {a.expiry && " · Earliest expiry " + a.expiry}
                 </div>
                 <small>

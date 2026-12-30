@@ -1,3 +1,4 @@
+import { startSignals } from "./signals.ts";
 import { startStockWorker } from "./worker.ts";
 import { frontendOrigin } from "./config.ts";
 import { supabaseVerifier } from "./auth.ts";
@@ -26,6 +27,8 @@ const server = createApp(
 ).listen(env.PORT, "127.0.0.1");
 if (db)
   server.once("listening", () => {
+    const stopSignals = startSignals(db, env.INTELLIGENCE_URL);
+    server.once("close", stopSignals);
     const stop = startStockWorker(db.checkStock);
     server.once("close", stop);
   });

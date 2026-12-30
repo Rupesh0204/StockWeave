@@ -1,3 +1,4 @@
+import { analyze, series } from "./signals.js";
 import { forecastActions, runForecast } from "./forecast.js";
 import { posActions, posErrors } from "./pos.js";
 import { inventoryActions, stockConflicts } from "./inventory.js";
@@ -44,6 +45,8 @@ const qualityBase = {
 const qualityLot = { ...qualityBase, revision: z.int().nonnegative() };
 const actions = {
   ...forecastActions,
+  signals: z.strictObject(org),
+  signalDemo: z.strictObject({ ...org, series }),
   quality: z.strictObject(org),
   qualityUpdate: z.discriminatedUnion("action", [
     z.strictObject({ ...qualityLot, action: z.literal("recall") }),
@@ -152,6 +155,15 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
     const input = actions[action as keyof typeof actions].safeParse(req.body);
     if (!input.success) return fail(422, "INVALID_INPUT");
     try {
+      if (action === "signalDemo" && "series" in input.data) {
+        await db.account(res.locals.user.id, "forecastDemo", {
+          organizationId: input.data.organizationId,
+        });
+        const result = await analyze(intelligence, [input.data.series]);
+        if (!result) return fail(503, "SIGNALS_UNAVAILABLE");
+        res.json({ data: result[0] });
+        return;
+      }
       if (action === "forecast" || action === "forecastDemo") {
         const result = await runForecast(
           db.account,

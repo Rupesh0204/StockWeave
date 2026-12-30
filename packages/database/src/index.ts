@@ -26,6 +26,13 @@ export function connect(url: string) {
   const db = drizzle(client);
   return {
     close: () => client.end(),
+    async claimSignals() {
+      const [row] = await client`select bia.claim_signals() as jobs`;
+      return row.jobs as unknown;
+    },
+    async finishSignal(lease: string, result: object) {
+      await client`select bia.finish_signal(${lease}::uuid,${JSON.stringify(result)}::text::jsonb)`;
+    },
     async checkStock() {
       const [row] = await client`select bia.check_stock_jobs() as processed`;
       return Number(row.processed);
@@ -55,6 +62,11 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (action === "signals") {
+    const [row] =
+      await client`select bia.signals(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (
     ["forecastOptions", "forecastDemo", "forecast", "forecastSave"].includes(
       action,

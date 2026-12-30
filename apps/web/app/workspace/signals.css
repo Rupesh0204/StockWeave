@@ -1,0 +1,87 @@
+.signals,
+.signals h2 {
+  margin-top: 20px;
+}
+.signals .sourceSwitch {
+  justify-content: flex-start;
+}
+.signals button[aria-pressed="false"] {
+  background: #dcebe6;
+  color: var(--deep);
+}
+.signals section h2 {
+  margin-top: 0;
+}
+.signals small {
+  display: block;
+}
+.signals form,
+.signalFilters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.signalData {
+  border-top: 1px solid var(--rule);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.signalData .row strong {
+  font-size: 18px;
+  color: var(--lagoon);
+}
+.signalData[data-kind="decline"] .row strong,
+.signals [role="alert"] {
+  color: #a63d24;
+}
+.signalData .row span {
+  font-weight: 600;
+}
+.signals summary {
+  padding: 12px 0;
+  color: var(--lagoon);
+}
+.signalDay {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) minmax(120px, 30%);
+  align-items: center;
+  gap: 18px;
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.signalBar {
+  height: 12px;
+  position: relative;
+  border-radius: 6px;
+  background: #e8f0ed;
+}
+.signalBar span {
+  background: var(--lagoon);
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+}
+.signalBar i {
+  height: 22px;
+  width: 3px;
+  position: absolute;
+  top: -5px;
+  background: #b54818;
+}
+@media (max-width: 600px) {
+  .signals form,
+  .signalFilters {
+    grid-template-columns: 100%;
+  }
+  .signalDay {
+    grid-template-columns: 78px minmax(0, 1fr) 94px;
+    font-size: 12px;
+    gap: 9px;
+  }
+  .signals .networkSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

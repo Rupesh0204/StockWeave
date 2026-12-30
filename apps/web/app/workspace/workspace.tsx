@@ -1,4 +1,5 @@
 "use client";
+import Signals from "./signals";
 import Forecast from "./forecast";
 import Quality from "./quality";
 import Transfers, { type Draft } from "./transfers";
@@ -129,6 +130,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [signals, showSignals] = useState(false);
   const [forecast, showForecast] = useState(false);
   const [quality, showQuality] = useState(false);
   const [draft, openTransfers] = useState<Draft>();
@@ -252,6 +254,12 @@ export default function Workspace({ api }: { api: string }) {
           );
       }
       if (response.status === 401) location.replace("/login");
+      if (!response.ok && action.startsWith("signal"))
+        throw Error(
+          response.status === 403
+            ? "Access denied for this demand report."
+            : "Could not load demand signals. Check the services and retry.",
+        );
       if (!response.ok && action.startsWith("forecast"))
         throw Error(
           response.status === 403
@@ -409,6 +417,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showSignals(false);
                   showForecast(false);
                   showQuality(false);
                   openTransfers(undefined);
@@ -431,7 +440,14 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && forecast ? (
+          {team && current && signals ? (
+            <Signals
+              key={org}
+              org={org}
+              request={request}
+              back={() => showSignals(false)}
+            />
+          ) : team && current && forecast ? (
             <Forecast
               key={org}
               org={org}
@@ -523,6 +539,29 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "analyst",
+                    "regional_manager",
+                    "branch_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showSignals(true);
+                        }}
+                      >
+                        Demand signals →
+                      </button>
+                      <small>
+                        Spot sales spikes, slowdowns and regional patterns
+                      </small>
+                    </div>
+                  )}
                 {team &&
                   current &&
                   [
