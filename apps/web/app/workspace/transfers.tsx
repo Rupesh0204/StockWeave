@@ -6,6 +6,7 @@ export type Draft = {
   destinationId?: string;
   variantId?: string;
   quantity?: number;
+  note?: string;
 };
 type Batch = {
   id: string;
@@ -258,7 +259,11 @@ export default function Transfers({
                 </label>
                 <label>
                   Request note
-                  <input name="note" maxLength={300} />
+                  <input
+                    defaultValue={draft.note}
+                    name="note"
+                    maxLength={300}
+                  />
                 </label>
                 <button disabled={!selected || !product}>Submit request</button>
               </form>

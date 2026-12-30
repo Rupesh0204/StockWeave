@@ -1,3 +1,5 @@
+import { recommendInput, recommend } from "./recommend.js";
+import { impactInput, runImpact } from "./impact.js";
 import { analyze, series } from "./signals.js";
 import { forecastActions, runForecast } from "./forecast.js";
 import { posActions, posErrors } from "./pos.js";
@@ -45,6 +47,8 @@ const qualityBase = {
 const qualityLot = { ...qualityBase, revision: z.int().nonnegative() };
 const actions = {
   ...forecastActions,
+  impact: impactInput,
+  recommend: recommendInput,
   signals: z.strictObject(org),
   signalDemo: z.strictObject({ ...org, series }),
   quality: z.strictObject(org),
@@ -155,6 +159,26 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
     const input = actions[action as keyof typeof actions].safeParse(req.body);
     if (!input.success) return fail(422, "INVALID_INPUT");
     try {
+      if (action === "recommend") {
+        const data = await recommend(
+          db.account,
+          res.locals.user.id,
+          recommendInput.parse(input.data),
+          intelligence,
+        );
+        res.json({ data });
+        return;
+      }
+      if (action === "impact") {
+        const data = await runImpact(
+          db.account,
+          res.locals.user.id,
+          impactInput.parse(input.data),
+          intelligence,
+        );
+        res.json({ data });
+        return;
+      }
       if (action === "signalDemo" && "series" in input.data) {
         await db.account(res.locals.user.id, "forecastDemo", {
           organizationId: input.data.organizationId,

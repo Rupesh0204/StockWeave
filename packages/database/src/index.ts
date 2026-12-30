@@ -76,6 +76,16 @@ export async function dispatch(
       await client`select bia.forecasting(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
     return row.result;
   }
+  if (action === "recommend") {
+    const [row] =
+      await client`select bia.replenishment(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
+  if (action === "impact") {
+    const [row] =
+      await client`select bia.impact(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (action === "quality" || action === "qualityUpdate") {
     const [row] =
       await client`select bia.quality_api(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;

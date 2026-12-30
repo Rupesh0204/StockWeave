@@ -1,0 +1,106 @@
+.impact {
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.impact fieldset .row {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.impact button[aria-pressed="false"] {
+  background: #e0eeea;
+  color: var(--deep);
+}
+.impactInputs,
+.impactStats,
+.impactDay {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+.impactStats b {
+  display: block;
+  color: var(--deep);
+  font-size: 18px;
+}
+.impact .networkSummary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+}
+.impact .networkSummary strong {
+  font-size: 23px;
+}
+.impactBadge {
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: #e1f3ed;
+  color: #155948;
+  font-weight: 700;
+}
+.impactBadge[data-level="Critical"],
+.impactDay .short {
+  background: #ffe7df;
+  color: #982e11;
+  font-weight: 700;
+}
+.impactBadge:is([data-level="Medium"], [data-level="High"]) {
+  background: #fff0d1;
+  color: #824500;
+}
+.impactBadge[data-level="Review"] {
+  background: #eef1f4;
+  color: #414858;
+}
+.impactDay {
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+  margin: 0;
+  font-size: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  gap: 8px;
+}
+.impact .impactCheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+.impact .impactCheck input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.impact summary {
+  cursor: pointer;
+  color: var(--deep);
+  font-weight: 600;
+  padding: 10px 0;
+}
+.replenish {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.replenish article {
+  margin: 14px 0;
+  background: #eff8f5;
+  border: 1px solid #c6e3db;
+  padding: 16px;
+  border-radius: 14px;
+}
+.replenish article b {
+  color: var(--deep);
+}
+.replenish article small {
+  display: block;
+  margin: 10px 0;
+}
+.workspace .replenish form {
+  display: block;
+}
+.workspace .replenish fieldset {
+  align-items: end;
+}
+.replenish button {
+  white-space: normal;
+  min-height: 44px;
+}

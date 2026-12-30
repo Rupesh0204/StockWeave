@@ -1,4 +1,5 @@
 "use client";
+import Impact from "./impact";
 import Signals from "./signals";
 import Forecast from "./forecast";
 import Quality from "./quality";
@@ -130,6 +131,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [impact, showImpact] = useState(false);
   const [signals, showSignals] = useState(false);
   const [forecast, showForecast] = useState(false);
   const [quality, showQuality] = useState(false);
@@ -417,6 +419,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showImpact(false);
                   showSignals(false);
                   showForecast(false);
                   showQuality(false);
@@ -440,7 +443,22 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && signals ? (
+          {team && current && impact ? (
+            <Impact
+              plan={
+                team.role === "analyst"
+                  ? undefined
+                  : (d) => {
+                      showImpact(false);
+                      openTransfers(d);
+                    }
+              }
+              key={org}
+              org={org}
+              request={request}
+              back={() => showImpact(false)}
+            />
+          ) : team && current && signals ? (
             <Signals
               key={org}
               org={org}
@@ -539,6 +557,29 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "analyst",
+                    "regional_manager",
+                    "branch_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showImpact(true);
+                        }}
+                      >
+                        Business impact →
+                      </button>
+                      <small>
+                        Compare shortages, revenue at risk and stock needs
+                      </small>
+                    </div>
+                  )}
                 {team &&
                   current &&
                   [

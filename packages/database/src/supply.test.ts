@@ -57,6 +57,23 @@ test("supply map scopes routes, preserves minimums and checks local dates throug
     expect(src.km).toBeCloseTo(111.32, 1);
     expect(src.available).toBe(13);
     expect(src.surplus).toBe(5);
+    const recommend = (actor: string) =>
+      db.query<{ r: { routes: unknown[] } }>(
+        "select bia.replenishment($1,$2) r",
+        [
+          actor,
+          JSON.stringify({
+            organizationId: org,
+            destinationId: staff,
+            variantId: org,
+          }),
+        ],
+      );
+    expect((await recommend(org)).rows[0].r).toMatchObject({
+      room: 6,
+      routes: [{ id: org, reserve: 3, lots: [{ qty: 8, blocked: false }] }],
+    });
+    await expect(recommend(other)).rejects.toMatchObject({ code: "42501" });
     expect(Date.parse(src.arrival) - Date.parse(src.departure)).toBe(
       72 * 3600000,
     );
