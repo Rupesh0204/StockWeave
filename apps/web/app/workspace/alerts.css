@@ -1,0 +1,50 @@
+.alerts {
+  margin-top: 20px;
+}
+.alerts nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.alerts nav button {
+  text-transform: capitalize;
+  background: #e3eeea;
+  color: var(--deep);
+}
+.alerts nav button[aria-pressed="true"] {
+  background: var(--deep);
+  color: white;
+}
+.alerts .alertCard {
+  border-left: 5px solid var(--lagoon);
+}
+.alerts [data-level="High"] {
+  border-left-color: #b94526;
+}
+.alerts [data-level="Medium"] {
+  border-left-color: #bb780b;
+}
+.alertCard small {
+  display: block;
+  margin: 12px 0;
+}
+.alertCard .row span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.alertCard p {
+  margin-bottom: 8px;
+}
+.alerts > .row {
+  margin: 16px 0;
+}
+@media (max-width: 480px) {
+  .alerts nav {
+    width: 100%;
+  }
+  .alerts nav button {
+    flex: 1;
+    padding: 8px;
+    font-size: 14px;
+  }
+}

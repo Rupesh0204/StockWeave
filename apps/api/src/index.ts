@@ -1,3 +1,4 @@
+import { startStockWorker } from "./worker.ts";
 import { frontendOrigin } from "./config.ts";
 import { supabaseVerifier } from "./auth.ts";
 import "dotenv/config";
@@ -15,7 +16,7 @@ const env = z
   })
   .parse(process.env);
 const db = env.DATABASE_URL ? connect(env.DATABASE_URL) : undefined;
-createApp(
+const server = createApp(
   env.INTELLIGENCE_URL,
   {
     frontend: env.FRONTEND_URL,
@@ -23,3 +24,8 @@ createApp(
   },
   db,
 ).listen(env.PORT, "127.0.0.1");
+if (db)
+  server.once("listening", () => {
+    const stop = startStockWorker(db.checkStock);
+    server.once("close", stop);
+  });

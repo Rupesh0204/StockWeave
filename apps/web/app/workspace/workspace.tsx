@@ -1,4 +1,5 @@
 "use client";
+import Alerts from "./alerts";
 import Analytics from "./analytics";
 import Simulator from "./simulator";
 import Pos from "./pos";
@@ -124,6 +125,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [alerts, showAlerts] = useState(false);
   const [analytics, showAnalytics] = useState(false);
   const [sim, showSim] = useState(false);
   const [pos, showPos] = useState(false);
@@ -353,6 +355,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showAlerts(false);
                   showAnalytics(false);
                   showSim(false);
                   showPos(false);
@@ -370,7 +373,15 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && analytics ? (
+          {team && current && team.role !== "cashier" && alerts ? (
+            <Alerts
+              key={org}
+              org={org}
+              request={request}
+              open
+              toggle={() => showAlerts(false)}
+            />
+          ) : team && current && analytics ? (
             <Analytics
               key={org}
               org={org}
@@ -417,6 +428,18 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team && current && team.role !== "cashier" && (
+                  <Alerts
+                    key={org}
+                    org={org}
+                    request={request}
+                    open={false}
+                    toggle={() => {
+                      tell("");
+                      showAlerts(true);
+                    }}
+                  />
+                )}
                 {team &&
                   current &&
                   [

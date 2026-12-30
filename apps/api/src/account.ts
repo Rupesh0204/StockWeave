@@ -28,6 +28,16 @@ const actions = {
   ...catalogActions,
   ...inventoryActions,
   ...posActions,
+  alerts: z.strictObject({
+    ...org,
+    filter: z.enum(["active", "unread", "resolved"]).optional(),
+    page: z.int().min(0).max(1000000).optional(),
+  }),
+  alertUpdate: z.strictObject({
+    ...org,
+    alertId: z.uuid(),
+    action: z.enum(["read", "acknowledge", "mitigate"]),
+  }),
   analytics: z
     .strictObject({
       ...org,

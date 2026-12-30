@@ -26,6 +26,10 @@ export function connect(url: string) {
   const db = drizzle(client);
   return {
     close: () => client.end(),
+    async checkStock() {
+      const [row] = await client`select bia.check_stock_jobs() as processed`;
+      return Number(row.processed);
+    },
     account: (actor: string, action: string, data: object) =>
       dispatch(client, actor, action, data),
     async healthy() {
@@ -51,6 +55,11 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (action === "alerts" || action === "alertUpdate") {
+    const [row] =
+      await client`select bia.alerts(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (action === "analytics") {
     const [row] =
       await client`select bia.analytics(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;

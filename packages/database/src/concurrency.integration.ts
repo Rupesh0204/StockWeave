@@ -125,6 +125,15 @@ try {
   console.log(
     "Duplicate checkout created one bill. Concurrent final-unit sales created one more.",
   );
+  const workers = await Promise.all([
+    sql`select bia.check_stock_jobs() as n`,
+    sql`select bia.check_stock_jobs() as n`,
+  ]);
+  assert.equal(workers[0][0].n + workers[1][0].n, 1);
+  const inbox = await dispatch(sql, org, "alerts", { organizationId: org });
+  assert.equal(inbox.active, 1);
+  assert.equal(inbox.items[0].cause, "stockout");
+  console.log("Two workers processed one stockout from the final sale.");
 } finally {
   if (server.listening) server.close();
   await sql.end();
