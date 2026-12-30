@@ -161,6 +161,7 @@ export async function runImpact(
   actor: string,
   input: z.infer<typeof impactInput>,
   url: string,
+  options: { locationId?: string; inventoryOnly?: boolean } = {},
 ) {
   if ("example" in input) {
     await account(actor, "forecastDemo", {
@@ -196,16 +197,20 @@ export async function runImpact(
       ],
     };
   }
-  const { sites, ...stock } = (await account(
+  const { sites: outlets, ...stock } = (await account(
     actor,
     "impact",
     input,
   )) as Snapshot;
+  const sites = options.locationId
+    ? outlets.filter((s) => s.id === options.locationId)
+    : outlets;
   const result: ReturnType<typeof project>[] = [];
   for (let i = 0; i < sites.length; i += 3) {
     result.push(
       ...(await Promise.all(
         sites.slice(i, i + 3).map(async (site) => {
+          if (options.inventoryOnly) return project(site, stock, null);
           const prediction = (await runForecast(
             account,
             actor,

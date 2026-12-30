@@ -1,0 +1,49 @@
+.assistant .askPrompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.assistant .askPrompts button {
+  color: var(--deep);
+  background: #eef7f4;
+  border: 1px solid #bfdad3;
+  border-radius: 20px;
+  font-size: 14px;
+  white-space: normal;
+}
+.assistant .askPrompts button:enabled:hover {
+  background: #d2eee7;
+}
+.workspace .assistant .askBox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.assistant .askAnswer {
+  display: block;
+  color: var(--deep);
+  font-size: clamp(20px, 3vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.assistant .line {
+  display: block;
+}
+.assistant .line details {
+  margin: 6px 0;
+}
+.assistant .line .row {
+  justify-content: space-between;
+}
+.assistant .line strong {
+  color: var(--lagoon);
+}
+@media (max-width: 500px) {
+  .workspace .assistant .askBox {
+    grid-template-columns: 1fr;
+  }
+  .assistant .askPrompts button {
+    width: 100%;
+  }
+}

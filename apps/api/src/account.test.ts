@@ -25,17 +25,14 @@ test("account requests use only the verified actor and reject forged fields", as
     if (!address || typeof address === "string") throw Error();
     const port = address.port;
     function post(action: string, data: object, token = "verified.user.test") {
-      return fetch(
-        "http://127.0.0.1:" + port + "/api/v1/account/" + action,
-        {
-          method: "POST",
-          headers: {
-            authorization: "Bearer " + token,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(data),
+      return fetch("http://127.0.0.1:" + port + "/api/v1/account/" + action, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify(data),
+      });
     }
     expect((await post("overview", {}, "unverified.user.test")).status).toBe(
       403,
@@ -52,7 +49,24 @@ test("account requests use only the verified actor and reject forged fields", as
         })
       ).status,
     ).toBe(422);
+    const assistant = {
+      organizationId: id,
+      example: true,
+      shipment: false,
+      question: "When will stock run out?",
+    };
+    expect((await post("assistant", { ...assistant, actor: id })).status).toBe(
+      422,
+    );
     expect(account).not.toHaveBeenCalled();
+    account.mockRejectedValueOnce({ code: "42501" });
+    expect((await post("assistant", assistant)).status).toBe(403);
+    expect(account).toHaveBeenCalledWith(id, "forecastDemo", {
+      organizationId: id,
+    });
+    expect(
+      (await (await post("assistant", assistant)).json()).data.rows[0].value,
+    ).toBe("2026-01-02");
     expect((await post("profile", { name: " Example " })).status).toBe(200);
     expect(account).toHaveBeenCalledWith(id, "profile", { name: "Example" });
     account.mockRejectedValueOnce({ code: "42501" });

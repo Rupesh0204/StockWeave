@@ -1,4 +1,5 @@
 "use client";
+import Assistant from "./assistant";
 import Impact from "./impact";
 import Signals from "./signals";
 import Forecast from "./forecast";
@@ -131,6 +132,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
+  const [assistant, showAssistant] = useState(false);
   const [impact, showImpact] = useState(false);
   const [signals, showSignals] = useState(false);
   const [forecast, showForecast] = useState(false);
@@ -341,6 +343,7 @@ export default function Workspace({ api }: { api: string }) {
     load().catch((e) => {
       if (active) {
         setTeam(undefined);
+        showAssistant(false);
         tell(e.message);
       }
     });
@@ -357,6 +360,7 @@ export default function Workspace({ api }: { api: string }) {
       if (action === "create" || action === "accept")
         select(result.organizationId);
       setTeam(undefined);
+      showAssistant(false);
       reload((v) => v + 1);
       tell(
         action === "invite"
@@ -419,6 +423,7 @@ export default function Workspace({ api }: { api: string }) {
                 value={org}
                 onChange={(e) => {
                   setTeam(undefined);
+                  showAssistant(false);
                   showImpact(false);
                   showSignals(false);
                   showForecast(false);
@@ -443,7 +448,14 @@ export default function Workspace({ api }: { api: string }) {
               </select>
             )}
           </div>
-          {team && current && impact ? (
+          {team && current && assistant ? (
+            <Assistant
+              key={org}
+              org={org}
+              request={request}
+              back={() => showAssistant(false)}
+            />
+          ) : team && current && impact ? (
             <Impact
               plan={
                 team.role === "analyst"
@@ -557,6 +569,27 @@ export default function Workspace({ api }: { api: string }) {
           ) : (
             <>
               <nav className="modules" aria-label="Workspace tools">
+                {team &&
+                  current &&
+                  [
+                    "owner",
+                    "admin",
+                    "analyst",
+                    "regional_manager",
+                    "branch_manager",
+                  ].includes(team.role) && (
+                    <div className="row">
+                      <button
+                        onClick={() => {
+                          tell("");
+                          showAssistant(true);
+                        }}
+                      >
+                        Ask StockWeave →
+                      </button>
+                      <small>Ask about stock, demand and revenue risk</small>
+                    </div>
+                  )}
                 {team &&
                   current &&
                   [

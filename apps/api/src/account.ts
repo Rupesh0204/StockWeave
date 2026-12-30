@@ -1,3 +1,4 @@
+import { ask, assistantInput } from "./assistant.js";
 import { recommendInput, recommend } from "./recommend.js";
 import { impactInput, runImpact } from "./impact.js";
 import { analyze, series } from "./signals.js";
@@ -47,6 +48,7 @@ const qualityBase = {
 const qualityLot = { ...qualityBase, revision: z.int().nonnegative() };
 const actions = {
   ...forecastActions,
+  assistant: assistantInput,
   impact: impactInput,
   recommend: recommendInput,
   signals: z.strictObject(org),
@@ -159,6 +161,16 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
     const input = actions[action as keyof typeof actions].safeParse(req.body);
     if (!input.success) return fail(422, "INVALID_INPUT");
     try {
+      if (action === "assistant") {
+        const data = await ask(
+          db.account,
+          res.locals.user.id,
+          assistantInput.parse(input.data),
+          intelligence,
+        );
+        res.json({ data });
+        return;
+      }
       if (action === "recommend") {
         const data = await recommend(
           db.account,
