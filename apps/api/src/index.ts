@@ -1,3 +1,4 @@
+import { supabaseCodes } from "./email-check.ts";
 import { startSignals } from "./signals.ts";
 import { startStockWorker } from "./worker.ts";
 import { frontendOrigin } from "./config.ts";
@@ -24,6 +25,7 @@ const server = createApp(
     verify: supabaseVerifier(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
   },
   db,
+  supabaseCodes(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
 ).listen(env.PORT, "127.0.0.1");
 if (db)
   server.once("listening", () => {

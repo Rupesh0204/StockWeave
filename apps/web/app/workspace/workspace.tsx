@@ -7,6 +7,7 @@ import {
   ProfileFields,
   type WorkDetails,
 } from "./profile";
+import EmailCheck from "./email-check";
 import Shell from "./shell";
 import Dashboard from "./dashboard";
 import { modules, initials, type Page, type Navigate } from "./navigation";
@@ -164,6 +165,7 @@ function Activity({ items }: { items: Entry[] }) {
   );
 }
 export default function Workspace({ api }: { api: string }) {
+  const [challenge, requireCode] = useState(false);
   const [info, setInfo] = useState<Overview>();
   const [page, setPage] = useState<Page>("home");
   const [query, setQuery] = useState("");
@@ -201,6 +203,18 @@ export default function Workspace({ api }: { api: string }) {
         signal: expectedUser ? AbortSignal.timeout(25000) : undefined,
         cache: "no-store",
       });
+      if (
+        response.status === 403 &&
+        (
+          await response
+            .clone()
+            .json()
+            .catch(() => null)
+        )?.error?.code === "OTP_REQUIRED"
+      ) {
+        requireCode(true);
+        throw Error("Email verification required.");
+      }
       if (
         !response.ok &&
         action.startsWith("task") &&
@@ -762,7 +776,7 @@ export default function Workspace({ api }: { api: string }) {
       </div>
     </fieldset>
   );
-  if (!info || !team || !current)
+  if (challenge || !info || !team || !current)
     return (
       <main className="workspace swWork swOnboard">
         <header className="row">
@@ -771,10 +785,14 @@ export default function Workspace({ api }: { api: string }) {
             Sign out
           </button>
         </header>
-        {banner}
-        {info && !current && !info.organizations.length
-          ? account
-          : !notice && <Loading />}
+        {!challenge && banner}
+        {challenge ? (
+          <EmailCheck api={api} email={email} />
+        ) : info && !current && !info.organizations.length ? (
+          account
+        ) : (
+          !notice && <Loading />
+        )}
         <Help open={chat} onToggle={toggleChat} />
       </main>
     );

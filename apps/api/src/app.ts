@@ -1,3 +1,4 @@
+import { verification, type MailCodes } from "./email-check.js";
 import { integrationActions } from "./integrations.js";
 import { reportInput } from "./reports.js";
 import { accountRouter, accountActions, type AccountStore } from "./account.js";
@@ -17,6 +18,7 @@ export function createApp(
   intelligence: string,
   auth: AuthConfig,
   db?: Partial<AccountStore> & { healthy(): Promise<boolean> },
+  codes?: MailCodes,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -36,6 +38,7 @@ export function createApp(
   app.use(
     "/api/v1/account",
     requireUser(auth.verify),
+    ...(codes ? [verification(codes, db)] : []),
     accountRouter(db, intelligence),
   );
   app.get("/health", async (_req, res) => {

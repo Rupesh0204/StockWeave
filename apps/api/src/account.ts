@@ -303,7 +303,9 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
         res.json({ data: result });
         return;
       }
-      const result = await db.account(res.locals.user.id, action, input.data);
+      const result =
+        res.locals.overview ??
+        (await db.account(res.locals.user.id, action, input.data));
       res.json({ data: result });
     } catch (error) {
       const code = (error as { code?: string }).code;
