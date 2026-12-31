@@ -1,6 +1,7 @@
 "use client";
 import { Pages, useView } from "./lists";
 import { useEffect, useState, useRef, type FormEvent } from "react";
+import { useStockRevision } from "./live-stock";
 import "./transfers.css";
 export type Draft = {
   sourceId?: string;
@@ -70,6 +71,7 @@ export default function Transfers({
   request: (action: string, data: object) => Promise<unknown>;
   back: () => void;
 }) {
+  const live = useStockRevision();
   const [board, save] = useState<Board>();
   const [version, reload] = useState(0);
   const [busy, wait] = useState(false);
@@ -96,12 +98,12 @@ export default function Transfers({
         if (active) fail(e.message);
       })
       .finally(() => {
-        if (active) wait(false);
+        if (active && !running.current) wait(false);
       });
     return () => {
       active = false;
     };
-  }, [org, request, version]);
+  }, [live, org, request, version]);
   const routes = board?.routes || [];
   const selected = routes.find(
     (r) => r.sourceId + "/" + r.destinationId === route,

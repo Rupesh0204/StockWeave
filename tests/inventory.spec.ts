@@ -25,6 +25,7 @@ test("opening receipt, retry safety, reservation, history and mobile layout", as
  async function request(action,data){
  if(action==="inventory"&&data.compact)return structuredClone({...db,lots:undefined,items:[{...item,physical:lot.available+lot.reserved,batches:db.lots.length,valuation:lot.valueMinor??0}]})
  if(action==="inventoryLots"&&data.variantId==="sku")return structuredClone({lots:db.lots})
+ if(action==="batchJourney")return {total:2,events:["opening","sale"].map((event,i)=>({event,id:String(i),location:"Main",kind:"outlet",quantity:1,at:"2026-12-29T12:00:00Z",reason:i?"Invoice #170":"Recorded",actor:"Alex"}))}
  if(action==="stockHistory")return events
  if(action==="stockMove"){
  if(!retry){retry=data.requestId;throw Error("Connection lost")}
@@ -52,6 +53,7 @@ test("opening receipt, retry safety, reservation, history and mobile layout", as
     "globals.css",
     "workspace/network.css",
     "workspace/inventory.css",
+    "workspace/journey.css",
   ])
     await page.addStyleTag({
       content:
@@ -89,6 +91,11 @@ test("opening receipt, retry safety, reservation, history and mobile layout", as
   expect(
     await page.evaluate(() => document.body.scrollWidth),
   ).toBeLessThanOrEqual(370);
+  await click("View timeline");
+  await expect(page.getByRole("dialog")).toContainText("Invoice #170");
+  await expect(page.getByText(/Sold to customer/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await click("Movement history");
   await expect(page.getByText(/Order 21/)).toBeVisible();
 });

@@ -35,6 +35,7 @@ type Report = {
       unmet: number;
       through: string;
       model: string;
+      planningNote?: string | null;
     };
   }[];
 };
@@ -147,6 +148,7 @@ function Results({
                 <details>
                   <summary>Daily projection · {e.days.length} days</summary>
                   <p>
+                    {e.planningNote && <strong>{e.planningNote} </strong>}
                     {e.model === "example"
                       ? "Sample price"
                       : s.catalog

@@ -1,3 +1,4 @@
+import { Journey, type Batch } from "./journey";
 import { Pages, useView } from "./lists";
 import {
   useMemo,
@@ -7,6 +8,7 @@ import {
   type ReactNode,
   type FormEvent,
 } from "react";
+import { useStockRevision } from "./live-stock";
 import "./inventory.css";
 type Site = { id: string; name: string; kind: string };
 type Item = {
@@ -374,6 +376,8 @@ export default function Inventory({
   request,
   back,
 }: Props) {
+  const live = useStockRevision();
+  const [tracking, track] = useState<Batch>();
   const owned = sites.filter((s) => s.kind !== "retailer");
   const [chosen, setSite] = useView(
     initialSite ? "" : "inventory.site",
@@ -415,7 +419,7 @@ export default function Inventory({
     return () => {
       active = false;
     };
-  }, [org, site, revision, request]);
+  }, [live, org, site, revision, request]);
   useEffect(() => {
     if (!site || tab !== "Movement history") return;
     let active = true;
@@ -445,7 +449,7 @@ export default function Inventory({
     return () => {
       active = false;
     };
-  }, [org, site, revision, request, sku, tab, page]);
+  }, [live, org, site, revision, request, sku, tab, page]);
   const scope = { organizationId: org, locationId: site };
   async function post(input: object) {
     if (posting.current) return;
@@ -523,6 +527,14 @@ export default function Inventory({
     ) ?? [];
   return (
     <fieldset className="network inventory" disabled={busy}>
+      {tracking && (
+        <Journey
+          batch={tracking}
+          org={org}
+          request={request}
+          close={() => track(undefined)}
+        />
+      )}
       <div className="row">
         <button className="link" onClick={back}>
           ← Workspace
@@ -742,7 +754,7 @@ export default function Inventory({
                       </button>
                       {expanded === i.id && (
                         <BatchDetails
-                          key={site + i.id + revision}
+                          key={site + i.id + revision + ":" + live}
                           org={org}
                           site={site}
                           request={request}
@@ -759,6 +771,20 @@ export default function Inventory({
                                 <div key={l.id} className="stockLot">
                                   <div>
                                     <strong>{l.batch}</strong>
+                                    <button
+                                      type="button"
+                                      className="link"
+                                      onClick={() =>
+                                        track({
+                                          sku: i.sku,
+                                          variant: i.id,
+                                          unit: i.unit,
+                                          batch: l.batch,
+                                        })
+                                      }
+                                    >
+                                      View timeline
+                                    </button>
                                     <small>
                                       {l.expires
                                         ? "Expires " + l.expires

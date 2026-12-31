@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useStockRevision } from "./live-stock";
 import { SupplyMap } from "./supply-map";
 import "./supply.css";
 
@@ -60,11 +61,15 @@ export default function Supply({
   const [order, sort] = useState("nearest");
   const [selected, pick] = useState("");
   const [amount, change] = useState("1");
+  const live = useStockRevision();
   useEffect(() => {
     let active = true;
     request("supplyMap", { organizationId: org, destinationId, variantId })
       .then((data) => {
-        if (active) save(data as Snapshot);
+        if (active) {
+          fail(false);
+          save(data as Snapshot);
+        }
       })
       .catch(() => {
         if (active) fail(true);
@@ -72,7 +77,7 @@ export default function Supply({
     return () => {
       active = false;
     };
-  }, [request, org, variantId, destinationId, revision]);
+  }, [live, request, org, variantId, destinationId, revision]);
   function refresh(dest?: string, sku?: string) {
     destination(dest);
     variant(sku);

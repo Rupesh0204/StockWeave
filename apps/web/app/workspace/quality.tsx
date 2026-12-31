@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { useStockRevision } from "./live-stock";
 import "./quality.css";
+import { Journey, type Batch } from "./journey";
 import { Pager, useDelayed, useView } from "./lists";
 type Lot = {
   id: string;
@@ -196,6 +198,7 @@ export default function Quality({
   request: (action: string, data: object) => Promise<unknown>;
   back: () => void;
 }) {
+  const live = useStockRevision();
   const [data, save] = useState<Data>();
   const [version, reload] = useState(0);
   const [busy, wait] = useState(false);
@@ -204,18 +207,31 @@ export default function Quality({
   const [filter, view] = useView("quality.filter", "All batches");
   const [query, search] = useView("quality.search", "");
   const [location, site] = useView("quality.location", "");
+  const [tracking, track] = useState<Batch>();
   const [trace, focus] = useState<Lot>();
   const [page, go] = useView("quality.page", 0);
   const [tracePage, move] = useState(0);
   const activePage = trace ? tracePage : page;
   const term = useDelayed(query.trim());
+  const lastView = useRef("");
+  const submitting = useRef(false);
   const [loading, load] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const last = useRef({ signature: "", id: "" });
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
-    load(true);
+    const viewId = JSON.stringify([
+      org,
+      activePage,
+      trace?.id,
+      location,
+      term,
+      filter,
+      version,
+    ]);
+    if (viewId !== lastView.current) load(true);
+    lastView.current = viewId;
     request("quality", {
       organizationId: org,
       page: activePage,
@@ -248,14 +264,25 @@ export default function Quality({
       })
       .finally(() => {
         if (active) {
-          wait(false);
+          if (!submitting.current) wait(false);
           load(false);
         }
       });
     return () => {
       active = false;
     };
-  }, [request, version, org, activePage, trace, location, term, filter, go]);
+  }, [
+    live,
+    request,
+    version,
+    org,
+    activePage,
+    trace,
+    location,
+    term,
+    filter,
+    go,
+  ]);
   function refresh() {
     wait(true);
     fail("");
@@ -264,6 +291,7 @@ export default function Quality({
   const send: Submit = async (lot, action, note, details, summary) => {
     if (
       busy ||
+      submitting.current ||
       !confirm(actions[action] + " · " + ref(lot) + " · " + summary + "?")
     )
       return;
@@ -278,6 +306,7 @@ export default function Quality({
     const signature = JSON.stringify(payload);
     if (last.current.signature !== signature)
       last.current = { signature, id: crypto.randomUUID() };
+    submitting.current = true;
     wait(true);
     fail("");
     tell("");
@@ -293,6 +322,7 @@ export default function Quality({
       fail((e as Error).message);
       wait(false);
     }
+    submitting.current = false;
     notice.current?.scrollIntoView({ block: "center" });
   };
   const lots = data?.lots || [];
@@ -406,8 +436,23 @@ export default function Quality({
             );
           })}
           <section>
+            {tracking && (
+              <Journey
+                batch={tracking}
+                org={org}
+                request={request}
+                close={() => track(undefined)}
+              />
+            )}
             {trace ? (
               <div className="row">
+                <button
+                  className="link"
+                  type="button"
+                  onClick={() => track(trace)}
+                >
+                  View timeline
+                </button>
                 <strong>
                   Tracing {trace.sku} · {trace.batch} across assigned sites
                 </strong>

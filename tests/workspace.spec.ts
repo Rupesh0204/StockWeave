@@ -94,9 +94,17 @@ createRoot(document.querySelector("#root")).render(<Workspace api=""/>)
       currency: "INR",
     },
   };
+  let watches = 0,
+    salesReads = 0;
   await page.route("**/api/v1/account/*", (route) => {
     const req = route.request(),
       action = req.url().split("/").pop()!;
+    if (action === "watchStock") {
+      watches++;
+      return route.fulfill({
+        json: { data: { cursor: (watches === 1 ? "a" : "b").repeat(64) } },
+      });
+    }
     if (action === "profile") {
       Object.assign(responses.overview as object, {
         phone: req.postDataJSON().phone,
@@ -107,6 +115,7 @@ createRoot(document.querySelector("#root")).render(<Workspace api=""/>)
       return route.fulfill({ json: { data: {} } });
     }
     if (action === "dashboardSales") {
+      salesReads++;
       const end = Date.parse(req.postDataJSON().to);
       return route.fulfill({
         json: {
@@ -154,6 +163,8 @@ createRoot(document.querySelector("#root")).render(<Workspace api=""/>)
   });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   await expect(page.locator(".swTrend")).toBeVisible();
+  await expect.poll(() => salesReads).toBeGreaterThanOrEqual(2);
+  expect(watches).toBeGreaterThanOrEqual(2);
   for (const width of [1366, 1024, 768, 375, 320]) {
     await page.setViewportSize({ width, height: 810 });
     await expect

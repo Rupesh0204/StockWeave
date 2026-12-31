@@ -28,17 +28,29 @@ def baseline(values, horizon):
     return [mean(values[-7 + i % 7::-7][:4]) for i in range(horizon)]
 
 
+def seasonal(values, horizon):
+    # Blend a stable local level with the same calendar period 52 weeks ago.
+    level = mean(values[-28:])
+    if len(values) < 371:
+        return [level] * horizon
+    return [0.5 * level + 0.5 * mean(values[len(values)-371+i:len(values)-356+i])
+            for i in range(horizon)]
+
+
 def regression(values, horizon):
     # Train a separate direct model per horizon using only known lag windows.
     # The weekly and annual calendar terms repeat forward without future sales.
+    features = {}
     def row(origin, lead):
         day = origin + lead
         angle = 2 * pi * day / 365.25
         weekly = [int(day % 7 == j) for j in range(7)]
         annual = [sin(angle), cos(angle), sin(2 * angle), cos(2 * angle)]
-        weekly_mean = mean(values[origin - 7:origin])
-        monthly_mean = mean(values[origin - 28:origin])
-        weekday_mean = mean(values[origin - 7 + lead % 7::-7][:4])
+        if origin not in features:
+            features[origin] = (mean(values[origin-7:origin]), mean(values[origin-28:origin]),
+                                baseline(values[:origin], 7))
+        weekly_mean, monthly_mean, weekdays = features[origin]
+        weekday_mean = weekdays[lead % 7]
         return weekly + (annual if len(values) >= 365 else []) + [
             weekly_mean, monthly_mean, weekday_mean
         ]
@@ -61,7 +73,7 @@ def forecast(series: Series):
     n = len(y)
     recent = y[-56:]
     positive = sum(x > 0 for x in recent)
-    result = dict(version="weekly-ridge-v1", days=n, positive=positive,
+    result = dict(version="demand-v2", days=n, positive=positive,
                   through=series.through, horizon=h, evaluation=None,
                   peak=None, points=[], model="insufficient")
     if n < 28 or positive < 7:
@@ -70,22 +82,28 @@ def forecast(series: Series):
     # Non-overlapping rolling windows. Reserve the newest block for reporting
     # only; it never selects the winner or sets the uncertainty band.
     origins = sorted(i for i in range(n - h, 27 + h, -h))[-7:]
-    use_ridge = False
+    selected = "weekday"
+    models = {"weekday": baseline, "ridge": regression, "seasonal": seasonal}
     radius = None
     if len(origins) >= 4:
-        base_errors, ridge_errors = [], []
+        scores = {key: [] for key in models}
         for i in origins[:-1]:
             actual = y[i:i + h]
-            base_errors.extend(errors(actual, baseline(y[:i], h)))
-            ridge_errors.extend(errors(actual, regression(y[:i], h)))
-        use_ridge = sum(ridge_errors) < sum(base_errors)
-        residuals = sorted(ridge_errors if use_ridge else base_errors)
+            for key, predict in models.items():
+                scores[key].extend(errors(actual, predict(y[:i], h)))
+        selected = min(scores, key=lambda key: sum(scores[key]))
+        residuals = sorted(scores[selected])
         radius = residuals[min(len(residuals), ceil(.9 * (len(residuals) + 1))) - 1]
         test = y[-h:]
         b = errors(test, baseline(y[:-h], h))
         r = errors(test, regression(y[:-h], h))
-        chosen = r if use_ridge else b
+        prediction = models[selected](y[:-h], h)
+        chosen = errors(test, prediction)
         result["evaluation"] = dict(
+            bias=round(mean(prediction)-mean(test), 3),
+            predictedTotal=round(sum(prediction), 3), actualTotal=round(sum(test), 3),
+            priorMAE=round(mean(r if sum(scores["ridge"]) < sum(scores["weekday"]) else b), 3),
+            seasonalMAE=round(mean(errors(test, seasonal(y[:-h], h))), 3),
             windows=len(origins) - 1, baselineMAE=round(mean(b), 3),
             ridgeMAE=round(mean(r), 3), mae=round(mean(chosen), 3),
             coverage=round(sum(e <= radius for e in chosen) / h, 3),
@@ -93,8 +111,11 @@ def forecast(series: Series):
             holdoutStart=series.through - timedelta(days=h - 1),
         )
 
-    result["model"] = "ridge" if use_ridge else "weekday"
-    predictions = regression(y, h) if use_ridge else baseline(y, h)
+    result["model"] = selected
+    predictions = models[selected](y, h)
+    previous = sum(y[-28:-7]) / 3
+    result["trend"] = dict(lastWeek=sum(y[-7:]), typicalWeek=round(previous, 3),
+                           change=round(sum(y[-7:])/previous-1, 3) if previous else None)
     weekday = [mean(recent[i::7]) for i in range(7)]
     if max(weekday) > min(weekday):
         result["peak"] = (series.through.weekday() - len(recent) + 1 +

@@ -34,10 +34,36 @@ type Point = {
   low: number | null;
   high: number | null;
 };
-export type Prediction = { points: Point[]; model: string; through: string };
+export type Prediction = {
+  evaluation?: {
+    actualTotal: number;
+    predictedTotal: number;
+    wape: number | null;
+  } | null;
+  points: Point[];
+  model: string;
+  through: string;
+};
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const priorities = ["Critical", "High", "Medium", "Review", "Low"];
 
+export function planningNote(forecast: Prediction | null) {
+  if (!forecast || forecast.model === "example") return null;
+  const e = forecast.evaluation;
+  if (!e || !e.actualTotal || e.wape === null)
+    return "No comparable test sales. Check demand before confirming stock movements.";
+  const gap = Math.abs(e.actualTotal - e.predictedTotal) / e.actualTotal;
+  return (
+    "Last test period: " +
+    Math.round(100 * gap) +
+    "% total volume error, " +
+    Math.round(e.wape * 100) +
+    "% daily error. " +
+    (gap > 0.2 || e.wape > 0.35
+      ? "Review local sales and stockouts before committing stock."
+      : "Verify availability before dispatch.")
+  );
+}
 export function project(
   site: Site,
   stock: Omit<Snapshot, "sites">,
@@ -144,6 +170,7 @@ export function project(
     estimate: {
       days,
       model: forecast.model,
+      planningNote: planningNote(forecast),
       through: forecast.through,
       first: days[first]?.day ?? null,
       unmet: lost(days),

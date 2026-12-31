@@ -27,6 +27,9 @@ const server = createApp(
   db,
   supabaseCodes(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
 ).listen(env.PORT, "127.0.0.1");
+server.headersTimeout = 15000;
+server.requestTimeout = 30000;
+server.keepAliveTimeout = 5000;
 if (db)
   server.once("listening", () => {
     const stopSignals = startSignals(db, env.INTELLIGENCE_URL);

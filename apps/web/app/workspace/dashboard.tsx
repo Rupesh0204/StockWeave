@@ -1,5 +1,6 @@
 import { useView } from "./lists";
 import { useState, useEffect } from "react";
+import { useStockRevision } from "./live-stock";
 import {
   Icon,
   modules,
@@ -212,6 +213,7 @@ export default function Dashboard({
   const allowed = (key: string) => links.some(([id]) => id === key);
   const sales = allowed("analytics"),
     stock = allowed("reports");
+  const live = useStockRevision();
   const [period, change] = useView("home.period", 7),
     [currency, choose] = useView("home.currency", ""),
     [result, save] = useState<{ key: string; data: Data }>();
@@ -296,7 +298,7 @@ export default function Dashboard({
     return () => {
       active = false;
     };
-  }, [key, org, sales, stock, today, period, request]);
+  }, [live, key, org, sales, stock, today, period, request]);
   const data = result?.key === key ? result.data : undefined;
   const positions = data?.positions ?? [],
     low = positions.filter((p) => p.status === "Low").length,

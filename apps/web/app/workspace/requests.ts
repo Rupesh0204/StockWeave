@@ -5,6 +5,7 @@ const reads = new Set([
   "catalog",
   "inventory",
   "inventoryLots",
+  "batchJourney",
   "dashboardSales",
   "stockHistory",
   "posRegister",

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AccountStore } from "./account.js";
 const organizationId = z.uuid();
 const horizon = z.union([z.literal(7), z.literal(14), z.literal(28)]);
-const version = "weekly-ridge-v1";
+const version = "demand-v2";
 export const forecastActions = {
   forecastOptions: z.strictObject({ organizationId }),
   forecast: z.strictObject({
@@ -24,8 +24,15 @@ const prediction = z.object({
   days: z.int(),
   positive: z.int(),
   horizon,
-  model: z.enum(["ridge", "weekday", "insufficient"]),
+  model: z.enum(["ridge", "seasonal", "weekday", "insufficient"]),
   peak: z.int().min(0).max(6).nullable(),
+  trend: z
+    .object({
+      lastWeek: metric,
+      typicalWeek: metric,
+      change: z.number().nullable(),
+    })
+    .optional(),
   evaluation: z
     .object({
       windows: z.int(),
@@ -33,6 +40,10 @@ const prediction = z.object({
       mae: metric,
       baselineMAE: metric,
       ridgeMAE: metric,
+      seasonalMAE: metric,
+      bias: z.number(),
+      actualTotal: metric,
+      predictedTotal: metric,
       coverage: metric.max(1),
       wape: metric.nullable(),
     })
@@ -93,6 +104,17 @@ export async function runForecast(
       result.through !== series.through ||
       result.horizon !== params.horizon ||
       result.days !== series.values.length ||
+      result.positive !==
+        series.values.slice(-56).filter((v) => v > 0).length ||
+      (result.evaluation &&
+        (Math.abs(
+          result.evaluation.actualTotal -
+            series.values.slice(-params.horizon).reduce((sum, v) => sum + v, 0),
+        ) > 0.001 ||
+          result.evaluation.windows < 3 ||
+          result.evaluation.windows > 6 ||
+          Date.parse(result.evaluation.holdoutStart) !==
+            Date.parse(result.through) - (params.horizon - 1) * 86400000)) ||
       result.points.some(
         (point, index) =>
           point.day !==

@@ -1,4 +1,5 @@
 "use client";
+import { LiveStock } from "./live-stock";
 import { type TaskLink } from "./tasks";
 
 import {
@@ -186,7 +187,12 @@ export default function Workspace({ api }: { api: string }) {
   const [notice, tell] = useState("");
   const [revision, reload] = useState(0);
   const send = useCallback(
-    async (action: string, data: object = {}, expectedUser?: string) => {
+    async (
+      action: string,
+      data: object = {},
+      expectedUser?: string,
+      signal?: AbortSignal,
+    ) => {
       const {
         data: { session },
       } = await browser().auth.getSession();
@@ -203,9 +209,15 @@ export default function Workspace({ api }: { api: string }) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(data),
-        signal: expectedUser ? AbortSignal.timeout(25000) : undefined,
+        signal: signal ?? AbortSignal.timeout(expectedUser ? 25000 : 60000),
         cache: "no-store",
       });
+      if (response.status === 429)
+        throw Error(
+          "Too many requests. Retry in " +
+            (response.headers.get("Retry-After") || "60") +
+            " seconds.",
+        );
       if (
         response.status === 403 &&
         (
@@ -217,6 +229,21 @@ export default function Workspace({ api }: { api: string }) {
       ) {
         requireCode(true);
         throw Error("Email verification required.");
+      }
+      if (action === "watchStock" && !signal?.aborted) {
+        const result = response.ok ? (await response.json()).data : undefined;
+        if (response.status === 403 || result?.scopeChanged) {
+          pool.clear();
+          setSelection(undefined);
+          setTeam(undefined);
+          setInfo(undefined);
+          setQuery("");
+          setPage("home");
+          toggleChat(false);
+          reload((v) => v + 1);
+          throw Error("Workspace access changed.");
+        }
+        if (response.ok) return result;
       }
       if (
         !response.ok &&
@@ -406,7 +433,7 @@ export default function Workspace({ api }: { api: string }) {
         );
       return (await response.json()).data;
     },
-    [api],
+    [api, pool],
   );
   const request = useCallback(
     async (action: string, data: object = {}, expectedUser?: string) => {
@@ -871,180 +898,195 @@ export default function Workspace({ api }: { api: string }) {
         bot={chat}
         ask={toggleChat}
       >
-        {banner}
-        {info.invitations.length > 0 && page === "home" && (
-          <button className="link" onClick={() => go("profile")}>
-            Review invitations ({info.invitations.length})
-          </button>
-        )}
-        {!permitted ? (
-          <button onClick={() => go("home")}>Return to overview</button>
-        ) : page === "profile" ? (
-          account
-        ) : page === "tasks" ? (
-          <Tasks
-            key={org}
-            org={org}
-            request={request}
-            link={tasks}
-            back={() => go(tasks.alertId ? "alerts" : "home")}
-          />
-        ) : page === "reports" ? (
-          <Reports
-            org={org}
-            key={org}
-            company={current.name}
-            sites={team.locations}
-            warehouse={team.role === "warehouse_manager"}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "imports" ? (
-          <Integrations
-            key={org}
-            org={org}
-            sites={team.locations}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "scenarios" ? (
-          <Scenarios
-            org={org}
-            key={org}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "impact" ? (
-          <Impact
-            plan={
-              team.role === "analyst"
-                ? undefined
-                : (d) => {
-                    go("transfers");
-                    setDraft(d);
-                  }
-            }
-            key={org}
-            org={org}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "signals" ? (
-          <Signals
-            key={org}
-            org={org}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "forecast" ? (
-          <Forecast
-            key={org}
-            org={org}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "quality" ? (
-          <Quality
-            key={org}
-            org={org}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "transfers" ? (
-          <Transfers
-            key={org}
-            org={org}
-            request={request}
-            draft={draft}
-            back={() => go("home")}
-          />
-        ) : page === "supply" ? (
-          <Supply
-            plan={
-              team.role === "analyst"
-                ? undefined
-                : (d) => {
-                    go("transfers");
-                    setDraft(d);
-                  }
-            }
-            key={org}
-            org={org}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "alerts" ? (
-          <Alerts
-            key={org}
-            org={org}
-            request={request}
-            open
-            task={(link) => {
-              go("tasks");
-              setTasks(link);
-            }}
-            toggle={() => go("home")}
-          />
-        ) : page === "analytics" ? (
-          <Analytics
-            key={org}
-            org={org}
-            sites={team.locations}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "sim" ? (
-          <Simulator key={org} back={() => go("home")} />
-        ) : page === "pos" ? (
-          <Pos
-            operator={operator}
-            key={org}
-            org={org}
-            sites={team.locations}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "inventory" ? (
-          <Inventory
-            initialSite={query}
-            key={org + query}
-            org={org}
-            sites={team.locations}
-            request={request}
-            back={() => go("home")}
-          />
-        ) : page === "catalog" ? (
-          <Catalog
-            initialSearch={query}
-            key={org + query}
-            org={org}
-            request={request}
-            back={() => {
-              go("home");
-              reload((v) => v + 1);
-            }}
-          />
-        ) : team.members && page === "network" ? (
-          <Network
-            key={org}
-            org={org}
-            request={request}
-            refresh={() => reload((v) => v + 1)}
-            team={() => go("profile")}
-          />
-        ) : (
-          <Dashboard
-            org={org}
-            name={info.name || email}
-            role={team.role}
-            locations={team.locations}
-            go={go}
-            request={request}
-            version={version}
-            refresh={() => refresh((v) => v + 1)}
-            ask={() => toggleChat(true)}
-          />
-        )}
+        <LiveStock
+          org={org}
+          send={send}
+          clear={pool.clear}
+          enabled={[
+            "home",
+            "inventory",
+            "pos",
+            "quality",
+            "transfers",
+            "supply",
+            "analytics",
+          ].includes(page)}
+        >
+          {banner}
+          {info.invitations.length > 0 && page === "home" && (
+            <button className="link" onClick={() => go("profile")}>
+              Review invitations ({info.invitations.length})
+            </button>
+          )}
+          {!permitted ? (
+            <button onClick={() => go("home")}>Return to overview</button>
+          ) : page === "profile" ? (
+            account
+          ) : page === "tasks" ? (
+            <Tasks
+              key={org}
+              org={org}
+              request={request}
+              link={tasks}
+              back={() => go(tasks.alertId ? "alerts" : "home")}
+            />
+          ) : page === "reports" ? (
+            <Reports
+              org={org}
+              key={org}
+              company={current.name}
+              sites={team.locations}
+              warehouse={team.role === "warehouse_manager"}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "imports" ? (
+            <Integrations
+              key={org}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "scenarios" ? (
+            <Scenarios
+              org={org}
+              key={org}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "impact" ? (
+            <Impact
+              plan={
+                team.role === "analyst"
+                  ? undefined
+                  : (d) => {
+                      go("transfers");
+                      setDraft(d);
+                    }
+              }
+              key={org}
+              org={org}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "signals" ? (
+            <Signals
+              key={org}
+              org={org}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "forecast" ? (
+            <Forecast
+              key={org}
+              org={org}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "quality" ? (
+            <Quality
+              key={org}
+              org={org}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "transfers" ? (
+            <Transfers
+              key={org}
+              org={org}
+              request={request}
+              draft={draft}
+              back={() => go("home")}
+            />
+          ) : page === "supply" ? (
+            <Supply
+              plan={
+                team.role === "analyst"
+                  ? undefined
+                  : (d) => {
+                      go("transfers");
+                      setDraft(d);
+                    }
+              }
+              key={org}
+              org={org}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "alerts" ? (
+            <Alerts
+              key={org}
+              org={org}
+              request={request}
+              open
+              task={(link) => {
+                go("tasks");
+                setTasks(link);
+              }}
+              toggle={() => go("home")}
+            />
+          ) : page === "analytics" ? (
+            <Analytics
+              key={org}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "sim" ? (
+            <Simulator key={org} back={() => go("home")} />
+          ) : page === "pos" ? (
+            <Pos
+              operator={operator}
+              key={org}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "inventory" ? (
+            <Inventory
+              initialSite={query}
+              key={org + query}
+              org={org}
+              sites={team.locations}
+              request={request}
+              back={() => go("home")}
+            />
+          ) : page === "catalog" ? (
+            <Catalog
+              initialSearch={query}
+              key={org + query}
+              org={org}
+              request={request}
+              back={() => {
+                go("home");
+                reload((v) => v + 1);
+              }}
+            />
+          ) : team.members && page === "network" ? (
+            <Network
+              key={org}
+              org={org}
+              request={request}
+              refresh={() => reload((v) => v + 1)}
+              team={() => go("profile")}
+            />
+          ) : (
+            <Dashboard
+              org={org}
+              name={info.name || email}
+              role={team.role}
+              locations={team.locations}
+              go={go}
+              request={request}
+              version={version}
+              refresh={() => refresh((v) => v + 1)}
+              ask={() => toggleChat(true)}
+            />
+          )}
+        </LiveStock>
       </Shell>
     </ViewScope>
   );

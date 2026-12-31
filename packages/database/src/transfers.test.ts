@@ -143,6 +143,53 @@ test("separated approvals, dispatch, protected lots, partial delivery and reconc
     await expect(
       call(org, submit("approve", { transferId: own, revision: 1 })),
     ).rejects.toThrow();
+    // Exercise a transfer through to the final sale without touching live inventory.
+    await db.query("select bia.pos($1,'posCommit',$2)", [
+      org,
+      JSON.stringify({
+        organizationId: org,
+        locationId: staff,
+        kind: "sale",
+        requestId: crypto.randomUUID(),
+        items: [{ id: org, price: 499, currency: "INR", quantity: 1 }],
+        payment: "cash",
+        confirmed: true,
+        discountBps: 0,
+        taxBps: 0,
+      }),
+    ]);
+    const history = async (actor: string) =>
+      (
+        await db.query<{
+          d: {
+            events: {
+              location: string;
+              event: string;
+              reason: string;
+              transfer: string | null;
+            }[];
+          };
+        }>("select bia.batch_journey($1,$2) d", [
+          actor,
+          JSON.stringify({ organizationId: org, variantId: org, batch: "OK" }),
+        ])
+      ).rows[0].d.events;
+    const all = await history(org);
+    expect(all.filter((e) => e.transfer === id).map((e) => e.event)).toEqual(
+      expect.arrayContaining([
+        "dispatch",
+        "transferIncoming",
+        "transferReceipt",
+      ]),
+    );
+    expect(all.at(-1)).toMatchObject({
+      location: "Second",
+      event: "sale",
+      reason: expect.stringContaining("Invoice #"),
+    });
+    expect((await history(staff)).every((e) => e.location === "Second")).toBe(
+      true,
+    );
     for (const site of [org, staff])
       expect((await info(site, "stockCheck")).mismatches).toBe(0);
   } finally {

@@ -1,6 +1,7 @@
 "use client";
 import { Pager, useView } from "./lists";
 import { useState, useEffect } from "react";
+import { useStockRevision } from "./live-stock";
 import { money } from "./pos-data";
 import "./analytics.css";
 type Product = {
@@ -60,6 +61,7 @@ export default function Analytics({
     to.length === 10 &&
     from <= to &&
     Date.parse(to) - Date.parse(from) <= 365 * 86400000;
+  const live = useStockRevision();
   useEffect(() => {
     if (!valid) return;
     let active = true;
@@ -78,7 +80,7 @@ export default function Analytics({
     return () => {
       active = false;
     };
-  }, [key, valid, request, org, from, to, site]);
+  }, [live, key, valid, request, org, from, to, site]);
   const outlets = sites.filter(
     (s) => s.kind === "outlet" && (!site || site === s.id),
   );

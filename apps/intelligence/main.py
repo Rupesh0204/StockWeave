@@ -7,7 +7,7 @@ from fastapi import FastAPI, Header, HTTPException
 from signals import Window, detect
 from forecast import Series, forecast
 
-app = FastAPI(title="StockWeave Intelligence")
+app = FastAPI(title="StockWeave Intelligence", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.get("/health")

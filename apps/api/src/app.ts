@@ -1,3 +1,4 @@
+import { limit } from "./limits.js";
 import { verification, type MailCodes } from "./email-check.js";
 import { integrationActions } from "./integrations.js";
 import { reportInput } from "./reports.js";
@@ -22,15 +23,39 @@ export function createApp(
 ) {
   const app = express();
   app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    });
+    next();
+  });
   app.use(
-    pinoHttp({ redact: ["req.headers.authorization", "req.headers.cookie"] }),
+    pinoHttp({
+      serializers: {
+        req: (r) => ({
+          id: r.id,
+          method: r.method,
+          path: String(r.url).split("?")[0],
+        }),
+        res: (r) => ({ statusCode: r.statusCode }),
+        err: (e) => ({ type: e.type }),
+      },
+    }),
   );
   app.use(
     cors({
       origin: (origin, callback) => callback(null, origin === auth.frontend),
       allowedHeaders: ["Authorization", "Content-Type"],
+      exposedHeaders: ["Retry-After"],
       methods: ["GET", "POST", "OPTIONS"],
     }),
+  );
+  app.use(
+    "/api/v1",
+    limit(900, (req) => req.ip ?? "unknown"),
   );
   app.get("/api/v1/auth/me", requireUser(auth.verify), (_req, res) => {
     res.json({ data: res.locals.user });
@@ -38,23 +63,35 @@ export function createApp(
   app.use(
     "/api/v1/account",
     requireUser(auth.verify),
+    limit(240, (_req, res) => res.locals.user.id),
+    limit(24, (req, res) =>
+      /^\/(forecast|forecastDemo|signalDemo|assistant|impact|scenario|recommend|report)\/?$/i.test(
+        req.path,
+      )
+        ? res.locals.user.id
+        : undefined,
+    ),
     ...(codes ? [verification(codes, db)] : []),
     accountRouter(db, intelligence),
   );
-  app.get("/health", async (_req, res) => {
-    const [database, ai] = await Promise.all([
-      db?.healthy().catch(() => false),
-      fetch(intelligence + "/health", { signal: AbortSignal.timeout(2000) })
-        .then(async (r) => r.ok && (await r.json()).status === "ready")
-        .catch(() => false),
-    ]);
-    const status = statusSchema.parse({
-      api: "ready",
-      database: !db ? "unconfigured" : database ? "ready" : "offline",
-      intelligence: ai ? "ready" : "offline",
-    });
-    res.status(db && !database ? 503 : 200).json(status);
-  });
+  app.get(
+    "/health",
+    limit(60, (req) => req.ip ?? "unknown"),
+    async (_req, res) => {
+      const [database, ai] = await Promise.all([
+        db?.healthy().catch(() => false),
+        fetch(intelligence + "/health", { signal: AbortSignal.timeout(2000) })
+          .then(async (r) => r.ok && (await r.json()).status === "ready")
+          .catch(() => false),
+      ]);
+      const status = statusSchema.parse({
+        api: "ready",
+        database: !db ? "unconfigured" : database ? "ready" : "offline",
+        intelligence: ai ? "ready" : "offline",
+      });
+      res.status(db && !database ? 503 : 200).json(status);
+    },
+  );
   app.use(
     "/docs",
     swagger.serve,
@@ -167,6 +204,12 @@ export function createApp(
   );
   const handler: express.ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err);
+    if (err.status === 415) {
+      res
+        .status(415)
+        .json({ error: { code: "UNSUPPORTED_ENCODING", requestId: req.id } });
+      return;
+    }
     if (err.type === "entity.parse.failed" || err.type === "entity.too.large") {
       res
         .status(err.status)

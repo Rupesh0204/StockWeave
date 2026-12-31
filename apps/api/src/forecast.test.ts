@@ -26,7 +26,7 @@ test("forecasting keeps simulated predictions out of persistence and sends no id
     positive: 56,
     horizon: 7,
     peak: null,
-    version: "weekly-ridge-v1",
+    version: "demand-v2",
     model: "weekday",
     evaluation: null,
     points: Array.from({ length: 7 }, (_, i) => ({

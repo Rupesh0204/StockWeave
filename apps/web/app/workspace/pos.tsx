@@ -9,6 +9,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { useStockRevision } from "./live-stock";
 import {
   fractional,
   rounded,
@@ -54,6 +55,7 @@ function Counter({
   request: Props["request"];
 }) {
   const [tab, show] = useState<(typeof pages)[number]>("Register");
+  const live = useStockRevision();
   const [snapshot, setRegister] = useState<Register>();
   const [history, setHistory] = useState<History>();
   const [day, date] = useState("");
@@ -98,7 +100,7 @@ function Counter({
     return () => {
       active = false;
     };
-  }, [org, site, tab, revision, request]);
+  }, [live, org, site, tab, revision, request]);
   const historyDate = day || snapshot?.date;
   const [historyError, historyFailed] = useState(false);
   useEffect(() => {
@@ -130,7 +132,7 @@ function Counter({
     return () => {
       active = false;
     };
-  }, [org, site, tab, historyDate, page, revision, request]);
+  }, [live, org, site, tab, historyDate, page, revision, request]);
   const refresh = useCallback(() => {
     setHistory(undefined);
     reload((v) => v + 1);

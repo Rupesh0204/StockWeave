@@ -3,6 +3,7 @@ import type { AccountStore } from "./account.js";
 import { forecastActions, runForecast } from "./forecast.js";
 import {
   project,
+  planningNote,
   type Snapshot,
   type Prediction,
   type Site,
@@ -51,6 +52,7 @@ export function compare(
     currency: stock.currency,
     unit: stock.unit,
     room: stock.room,
+    planningNote: planningNote(demand),
   };
   const skip = (reason: string) => ({ ...base, reason, options: [] });
   if (target.recall)

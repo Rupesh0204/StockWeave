@@ -13,7 +13,7 @@ type Result = {
   through: string;
   issued?: string;
   version: string;
-  model: "ridge" | "weekday" | "insufficient";
+  model: "ridge" | "seasonal" | "weekday" | "insufficient";
   peak: number | null;
   horizon: number;
   points: {
@@ -22,12 +22,17 @@ type Result = {
     low: number | null;
     high: number | null;
   }[];
+  trend?: { lastWeek: number; typicalWeek: number; change: number | null };
   evaluation: null | {
     windows: number;
     holdoutStart: string;
     mae: number;
     baselineMAE: number;
     ridgeMAE: number;
+    seasonalMAE?: number;
+    bias?: number;
+    actualTotal?: number;
+    predictedTotal?: number;
     coverage: number;
     wape: number | null;
   };
@@ -116,7 +121,13 @@ function Report({
         <div>
           Model used
           <strong>
-            {r.model === "ridge" ? "Ridge regression" : "Weekday average"}
+            {r.model === "ridge"
+              ? "Ridge regression"
+              : r.model === "seasonal"
+                ? r.days >= 371
+                  ? "Seasonal blend"
+                  : "28-day average"
+                : "Weekday average"}
           </strong>
         </div>
       </div>
@@ -186,11 +197,41 @@ function Report({
         )}
       </section>
       <section>
+        {r.trend && (
+          <>
+            <h2>Demand pulse</h2>
+            <p>
+              Last 7 days{" "}
+              <b>
+                {pretty(r.trend.lastWeek)} {unit}
+              </b>{" "}
+              · Prior three weeks averaged {pretty(r.trend.typicalWeek)} per
+              week.{" "}
+              {r.trend.change === null
+                ? "No prior sales for comparison."
+                : r.trend.change === 0
+                  ? "No change."
+                  : pretty(100 * Math.abs(r.trend.change)) +
+                    "% " +
+                    (r.trend.change >= 0 ? "higher" : "lower") +
+                    "."}
+            </p>
+            <p>
+              {e?.wape == null || e.wape > 0.35
+                ? "Review sales and stockouts manually before committing a transfer."
+                : r.trend.change !== null && r.trend.change >= 0.25
+                  ? "Sales have accelerated. Check replenishment lead times and available supply."
+                  : r.trend.change !== null && r.trend.change <= -0.25
+                    ? "Sales have slowed. Check expiry dates before ordering more."
+                    : "Check available stock against forecast demand."}
+            </p>
+          </>
+        )}
         <h2>How accurate was the forecast?</h2>
         {e ? (
           <>
             <p>
-              StockWeave compared both models across {e.windows} earlier windows
+              StockWeave compared the models across {e.windows} earlier windows
               and chose the lower average error. The final {r.horizon} days from{" "}
               {e.holdoutStart} through {r.through} were kept separate for this
               check.
@@ -201,6 +242,33 @@ function Report({
             <div className="row line">
               Ridge regression <b>{pretty(e.ridgeMAE)} units/day error</b>
             </div>
+            <div className="row line">
+              {e.seasonalMAE !== undefined && (
+                <span>
+                  Seasonal or local average error{" "}
+                  <b>{pretty(e.seasonalMAE)} units/day</b>
+                </span>
+              )}
+            </div>
+            {e.actualTotal !== undefined && e.predictedTotal !== undefined && (
+              <p>
+                Test period total · predicted <b>{pretty(e.predictedTotal)}</b>{" "}
+                vs <b>{pretty(e.actualTotal)}</b> sold. Difference of{" "}
+                {pretty(Math.abs(e.actualTotal - e.predictedTotal))} {unit}.
+              </p>
+            )}
+            {e.bias !== undefined && (
+              <p>
+                On the test period, the selected model{" "}
+                {e.bias === 0
+                  ? "matched total sales"
+                  : (e.bias > 0 ? "overestimated" : "underestimated") +
+                    " by " +
+                    pretty(Math.abs(e.bias)) +
+                    " units/day on average"}
+                .
+              </p>
+            )}
             <div className="row line">
               Selected model · weighted absolute percentage error{" "}
               <b>
@@ -227,7 +295,9 @@ function Report({
         <p>
           The peak weekday uses the latest {Math.min(56, r.days)} days.
           Regression uses recent sales and weekly patterns, with annual terms
-          after a year of training data.
+          after a year of training data. The third model uses a 28-day average
+          and blends in the same period 52 weeks earlier once 371 days are
+          available. Sales may understate demand during stockouts.
         </p>
         <small>
           {r.version} ·{" "}

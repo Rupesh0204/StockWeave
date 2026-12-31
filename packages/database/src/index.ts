@@ -62,6 +62,16 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (action === "watchStock") {
+    const [row] =
+      await client`select bia.stock_watch(${actor}::uuid,${(data as { organizationId: string }).organizationId}::uuid) as result`;
+    return row.result;
+  }
+  if (action === "batchJourney") {
+    const [row] =
+      await client`select bia.batch_journey(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
   if (action === "signals") {
     const [row] =
       await client`select bia.signals(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;

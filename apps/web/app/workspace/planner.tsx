@@ -10,6 +10,7 @@ export type Planning = {
   plan?: (draft: Draft) => void;
 };
 type Comparison = {
+  planningNote?: string | null;
   reason: string | null;
   unit: string;
   room: number | null;
@@ -132,6 +133,9 @@ export default function Planner({
                 · Receiving capacity {result.room ?? "unset"} · Unmet demand{" "}
                 {result.unmet ?? "unknown"}
               </small>
+              {result.planningNote && (
+                <p className="notice">{result.planningNote}</p>
+              )}
               {result.reason && <p className="notice">{result.reason}</p>}
               {result.options.map((o, i) => (
                 <article key={o.sourceId}>
