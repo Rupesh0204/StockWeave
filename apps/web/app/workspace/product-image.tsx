@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useRef, useEffect, useState } from "react";
 import Image from "next/image";
 import { browser } from "../../lib/browser";
 import type { Product } from "./catalog-data";
@@ -47,9 +47,32 @@ export default function ProductImage({
   org: string;
   product: Product;
 }) {
-  const [src, set] = useState("");
+  const placeholder = useRef<HTMLSpanElement>(null);
+  const [visible, show] = useState(false);
+  const [image, set] = useState({ key: "", url: "" });
+  const key = [org, product.id, product.revision].join("/");
+  const src = image.key === key && product.hasImage ? image.url : "";
   useEffect(() => {
-    if (!product.hasImage) return;
+    if (visible || !product.hasImage) return;
+    const target = placeholder.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      show(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((x) => x.isIntersecting)) {
+          show(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [product.hasImage, visible]);
+  useEffect(() => {
+    if (!product.hasImage || !visible) return;
     let cancelled = false,
       url = "";
     bucket()
@@ -57,14 +80,14 @@ export default function ProductImage({
       .then(({ data }) => {
         if (!cancelled && data) {
           url = URL.createObjectURL(data);
-          set(url);
+          set({ key, url });
         }
       });
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [org, product.id, product.hasImage, product.revision]);
+  }, [org, product.id, product.hasImage, key, visible]);
   return src ? (
     <Image
       className="productPhoto"
@@ -75,7 +98,7 @@ export default function ProductImage({
       unoptimized
     />
   ) : (
-    <span className="productPhoto" aria-hidden="true">
+    <span ref={placeholder} className="productPhoto" aria-hidden="true">
       {product.name.slice(0, 2).toUpperCase()}
     </span>
   );

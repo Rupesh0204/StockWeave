@@ -1,4 +1,5 @@
 "use client";
+import { Pager, useView } from "./lists";
 import { useState, useEffect } from "react";
 import { money } from "./pos-data";
 import "./analytics.css";
@@ -44,8 +45,8 @@ export default function Analytics({
   back: () => void;
   request: (action: string, data: object) => Promise<unknown>;
 }) {
-  const [from, setFrom] = useState(() => localDate(-29)),
-    [to, setTo] = useState(() => localDate(0));
+  const [from, setFrom] = useView("analytics.from", localDate(-29)),
+    [to, setTo] = useView("analytics.to", localDate(0));
   const [site, setSite] = useState("");
   const [refresh, reload] = useState(0);
   const [result, save] = useState<{
@@ -364,22 +365,13 @@ function Breakdown({
             <b>{fmt(i.total)}</b>
           </div>
         ))}
-        {lines.length > 20 && (
-          <div className="row">
-            <button disabled={!page} onClick={() => go(page - 1)}>
-              Previous
-            </button>
-            <span>
-              {page + 1} / {Math.ceil(lines.length / 20)}
-            </span>
-            <button
-              disabled={(page + 1) * 20 >= lines.length}
-              onClick={() => go(page + 1)}
-            >
-              Next
-            </button>
-          </div>
-        )}
+        <Pager
+          total={lines.length}
+          page={page}
+          size={20}
+          go={go}
+          title="Sale lines"
+        />
       </section>
     </>
   );

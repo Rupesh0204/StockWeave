@@ -1,3 +1,4 @@
+import { Pager, useView } from "./lists";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   minor,
@@ -217,26 +218,29 @@ export default function Catalog({
   back,
 }: Props) {
   const [catalog, set] = useState<CatalogData>();
-  const [page, go] = useState(0),
-    [term, find] = useState(initialSearch),
-    [search, query] = useState(initialSearch),
-    [categoryId, filter] = useState(""),
-    [status, select] = useState("all");
+  const [page, go] = useView(initialSearch ? "" : "catalog.page", 0),
+    [term, find] = useView(initialSearch ? "" : "catalog.query", initialSearch),
+    [search, query] = useState(term),
+    [categoryId, filter] = useView(initialSearch ? "" : "catalog.category", ""),
+    [status, select] = useView(initialSearch ? "" : "catalog.status", "all");
   const [mode, show] = useState<Mode>("Products"),
     [editing, edit] = useState<Product>();
   const [revision, reload] = useState(0),
     [busy, wait] = useState(false),
     [notice, tell] = useState("");
+  const [loading, load] = useState(false);
   const [batch, stage] = useState<ReturnType<typeof parseCatalog>>([]);
   useEffect(() => {
+    if (term === search) return;
     const timer = setTimeout(() => {
       query(term);
       go(0);
     }, 280);
     return () => clearTimeout(timer);
-  }, [term]);
+  }, [term, search, go]);
   useEffect(() => {
     let current = true;
+    load(true);
     request("catalog", {
       organizationId: org,
       page,
@@ -246,6 +250,7 @@ export default function Catalog({
     })
       .then((value) => {
         if (!current) return;
+        load(false);
         if (page > 0 && !value.products.length) {
           go(0);
           return;
@@ -254,6 +259,7 @@ export default function Catalog({
       })
       .catch((e) => {
         if (current) {
+          load(false);
           set(undefined);
           tell(e.message);
         }
@@ -445,108 +451,111 @@ export default function Catalog({
               </select>
             )}
           </div>
-          {!products.length && (
-            <p>
-              {term || categoryId || status !== "all"
-                ? "No matches. Try a different search or filter."
-                : manager
-                  ? "Start with a category, then add products or import a CSV."
-                  : "No active products yet."}
-            </p>
-          )}
-          {products.map((p) => (
-            <article key={p.id} className="line">
-              <div className="row">
-                <div className="productTitle">
-                  <ProductImage org={org} product={p} />
-                  <div>
-                    <strong>{p.name}</strong>
-                    <small>
-                      {categories
-                        .filter((c) => c.id === p.categoryId)
-                        .map(pathName)}{" "}
-                      · {p.unit}
-                      {p.manufacturer && " · " + p.manufacturer}
-                      {p.shelfDays && " · " + p.shelfDays + " days shelf life"}
-                    </small>
-                  </div>
-                </div>
-                <span className={"badge " + (p.active ? "operating" : "")}>
-                  {p.active ? "Active" : "Discontinued"}
-                </span>
-                {manager && (
+          {loading || term !== search ? (
+            <p role="status">Loading products…</p>
+          ) : (
+            <>
+              {" "}
+              <Pager
+                size={12}
+                title="Products"
+                page={page}
+                total={total}
+                go={go}
+              />{" "}
+              {!products.length && (
+                <p>
+                  {term || categoryId || status !== "all"
+                    ? "No matches. Try a different search or filter."
+                    : manager
+                      ? "Start with a category, then add products or import a CSV."
+                      : "No active products yet."}
+                </p>
+              )}
+              {products.map((p) => (
+                <article key={p.id} className="line">
                   <div className="row">
-                    <button
-                      className="link"
-                      onClick={() => navigate("Editor", p)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="link"
-                      onClick={() => {
-                        if (
-                          confirm(
-                            (p.active ? "Discontinue " : "Reactivate ") +
-                              p.name +
-                              "?",
-                          )
-                        )
-                          void perform(async () => {
-                            await send("productStatus", {
-                              id: p.id,
-                              revision: p.revision,
-                              active: !p.active,
-                            });
-                            return "Status updated.";
-                          });
-                      }}
-                    >
-                      {p.active ? "Discontinue" : "Reactivate"}
-                    </button>
+                    <div className="productTitle">
+                      <ProductImage org={org} product={p} />
+                      <div>
+                        <strong>{p.name}</strong>
+                        <small>
+                          {categories
+                            .filter((c) => c.id === p.categoryId)
+                            .map(pathName)}{" "}
+                          · {p.unit}
+                          {p.manufacturer && " · " + p.manufacturer}
+                          {p.shelfDays &&
+                            " · " + p.shelfDays + " days shelf life"}
+                        </small>
+                      </div>
+                    </div>
+                    <span className={"badge " + (p.active ? "operating" : "")}>
+                      {p.active ? "Active" : "Discontinued"}
+                    </span>
+                    {manager && (
+                      <div className="row">
+                        <button
+                          className="link"
+                          onClick={() => navigate("Editor", p)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="link"
+                          onClick={() => {
+                            if (
+                              confirm(
+                                (p.active ? "Discontinue " : "Reactivate ") +
+                                  p.name +
+                                  "?",
+                              )
+                            )
+                              void perform(async () => {
+                                await send("productStatus", {
+                                  id: p.id,
+                                  revision: p.revision,
+                                  active: !p.active,
+                                });
+                                return "Status updated.";
+                              });
+                          }}
+                        >
+                          {p.active ? "Discontinue" : "Reactivate"}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <details>
-                <summary>
-                  {p.variants.length} variant
-                  {p.variants.length === 1 ? "" : "s"} · {p.variants[0].sku} ·{" "}
-                  {amount(p.variants[0].price, p.currency)}
-                  {p.variants.length > 1 ? " (first variant)" : ""}
-                </summary>
-                {p.variants.map((v) => (
-                  <div className="row line" key={v.id}>
-                    <span>
-                      {v.sku}
-                      {v.barcode && " · " + v.barcode}
-                    </span>
-                    <span>
-                      {[v.size, v.color, v.style].filter(Boolean).join(" · ")}
-                    </span>
-                    <span>
-                      {manager &&
-                        v.cost !== null &&
-                        "Cost " + amount(v.cost, p.currency) + " · "}
-                      Price {amount(v.price, p.currency)}
-                    </span>
-                  </div>
-                ))}
-              </details>
-            </article>
-          ))}
-          {total > 12 && (
-            <div className="row">
-              <button disabled={!page} onClick={() => go(page - 1)}>
-                Previous
-              </button>
-              Page {page + 1} of {Math.ceil(total / 12)}
-              <button
-                disabled={(page + 1) * 12 >= total}
-                onClick={() => go(page + 1)}
-              >
-                Next
-              </button>
-            </div>
+                  <details>
+                    <summary>
+                      {p.variants.length} variant
+                      {p.variants.length === 1 ? "" : "s"} · {p.variants[0].sku}{" "}
+                      · {amount(p.variants[0].price, p.currency)}
+                      {p.variants.length > 1 ? " (first variant)" : ""}
+                    </summary>
+                    {p.variants.map((v) => (
+                      <div className="row line" key={v.id}>
+                        <span>
+                          {v.sku}
+                          {v.barcode && " · " + v.barcode}
+                        </span>
+                        <span>
+                          {[v.size, v.color, v.style]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                        <span>
+                          {manager &&
+                            v.cost !== null &&
+                            "Cost " + amount(v.cost, p.currency) + " · "}
+                          Price {amount(v.price, p.currency)}
+                        </span>
+                      </div>
+                    ))}
+                  </details>
+                </article>
+              ))}
+            </>
           )}
         </section>
       )}

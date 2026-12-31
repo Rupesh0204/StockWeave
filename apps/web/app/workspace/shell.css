@@ -578,3 +578,62 @@
     animation: none;
   }
 }
+.swPaging {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 13px;
+  color: #4b536c;
+}
+.swPaging > span {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.workspace .swPaging label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+  margin: 0;
+}
+.workspace .swPaging :is(select, button) {
+  width: auto;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid #dcdff0;
+  border-radius: 10px;
+  background: white;
+  color: var(--lagoon);
+  font-size: 13px;
+}
+.workspace .swPaging button:hover:enabled,
+.workspace button.swMore:hover {
+  background: #efedff;
+}
+.workspace .swPaging button:disabled {
+  opacity: 0.5;
+}
+.workspace button.swMore {
+  display: block;
+  grid-column: 1/-1;
+  margin: auto;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+@media (max-width: 550px) {
+  .swPaging > span {
+    width: 100%;
+  }
+  .swPaging {
+    justify-content: space-between;
+  }
+  .workspace .swPaging :is(select, button) {
+    padding: 6px;
+  }
+  .workspace .swPaging label {
+    gap: 3px;
+  }
+}

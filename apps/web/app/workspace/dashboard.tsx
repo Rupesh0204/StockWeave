@@ -1,3 +1,4 @@
+import { useView } from "./lists";
 import { useState, useEffect } from "react";
 import {
   Icon,
@@ -29,14 +30,7 @@ type Position = {
   status: string;
   recall: boolean;
 };
-type Line = {
-  site: string;
-  invoice: number;
-  day: string;
-  currency: string;
-  direction: string;
-  total: number;
-};
+type Line = { day: string; currency: string; total: number; bills: number };
 type Sales = { lines: Line[]; tooLarge?: boolean };
 type Data = { positions?: Position[]; sales?: Sales; time: string };
 function iso(d: Date) {
@@ -218,8 +212,8 @@ export default function Dashboard({
   const allowed = (key: string) => links.some(([id]) => id === key);
   const sales = allowed("analytics"),
     stock = allowed("reports");
-  const [period, change] = useState(7),
-    [currency, choose] = useState(""),
+  const [period, change] = useView("home.period", 7),
+    [currency, choose] = useView("home.currency", ""),
     [result, save] = useState<{ key: string; data: Data }>();
   const today = iso(new Date()),
     key = [version, today, period, org, role].join("/");
@@ -277,7 +271,7 @@ export default function Dashboard({
         })
         .catch(() => undefined),
       sales
-        ? request("analytics", {
+        ? request("dashboardSales", {
             organizationId: org,
             from: dates[0],
             to: today,
@@ -341,11 +335,10 @@ export default function Dashboard({
     total(prior) > 0
       ? Math.round((total(recent) / total(prior) - 1) * 1000) / 10
       : null;
-  const bills = new Set(
-    selected
-      .filter((l) => l.direction === "sold" && l.day >= dates[period])
-      .map((l) => l.site + "/" + l.invoice),
-  ).size;
+  const bills = selected.reduce(
+    (count, l) => (l.day >= dates[period] ? count + l.bills : count),
+    0,
+  );
   const noSales = !data?.sales || data.sales.tooLarge;
   function tile(
     icon: Glyph,

@@ -1,3 +1,4 @@
+import { Pages, useView } from "./lists";
 import { Status } from "./profile";
 import { useState, useEffect, type FormEvent } from "react";
 type Region = { id: string; name: string };
@@ -41,8 +42,8 @@ export default function Network({ org, request, refresh, team }: Props) {
   const [data, setData] = useState<NetworkData>();
   const [panel, switchPanel] = useState<Panel>("Locations");
   const [editor, edit] = useState<Site | null | undefined>();
-  const [region, setRegion] = useState("");
-  const [search, find] = useState("");
+  const [region, setRegion] = useView("network.region", "");
+  const [search, find] = useView("network.search", "");
   const [notice, tell] = useState("");
   const [saving, save] = useState(false);
   const [revision, reload] = useState(0);
@@ -313,36 +314,43 @@ export default function Network({ org, request, refresh, team }: Props) {
                     : "No locations yet."}
                 </p>
               )}
-              {visible.map((l) => (
-                <div className="site line" key={l.id}>
-                  <div>
-                    <strong>{l.name}</strong>
-                    <small>
-                      {regionName(l.regionId)} · {kinds[l.kind]}
-                    </small>
+              <Pages
+                title="Locations"
+                size={12}
+                key={region + search}
+                rows={visible}
+              >
+                {(l) => (
+                  <div className="site line" key={l.id}>
+                    <div>
+                      <strong>{l.name}</strong>
+                      <small>
+                        {regionName(l.regionId)} · {kinds[l.kind]}
+                      </small>
+                    </div>
+                    <div>
+                      {l.opens} – {l.closes}
+                      <small>
+                        {l.timezone} · Dispatch by {l.cutoff}
+                      </small>
+                    </div>
+                    <div>
+                      {l.capacity === null
+                        ? "Not set"
+                        : l.capacity.toLocaleString()}
+                      <small>Capacity in units</small>
+                    </div>
+                    <Status value={l.status} />
+                    <button
+                      className="link"
+                      onClick={() => edit(l)}
+                      aria-label={"Edit " + l.name}
+                    >
+                      Edit
+                    </button>
                   </div>
-                  <div>
-                    {l.opens} – {l.closes}
-                    <small>
-                      {l.timezone} · Dispatch by {l.cutoff}
-                    </small>
-                  </div>
-                  <div>
-                    {l.capacity === null
-                      ? "Not set"
-                      : l.capacity.toLocaleString()}
-                    <small>Capacity in units</small>
-                  </div>
-                  <Status value={l.status} />
-                  <button
-                    className="link"
-                    onClick={() => edit(l)}
-                    aria-label={"Edit " + l.name}
-                  >
-                    Edit
-                  </button>
-                </div>
-              ))}
+                )}
+              </Pages>
             </>
           )}
         </section>
@@ -522,33 +530,35 @@ export default function Network({ org, request, refresh, team }: Props) {
               <button>Save route</button>
             </form>
           )}
-          {links.map((l) => (
-            <div className="row line" key={l.sourceId + l.destinationId}>
-              <strong>
-                {site(l.sourceId)?.name} → {site(l.destinationId)?.name}
-              </strong>
-              <span>
-                {l.hours} h ·{" "}
-                {[l.sourceId, l.destinationId].every(
-                  (id) => site(id)?.status === "operating",
-                )
-                  ? "Available"
-                  : "Suspended"}
-              </span>
-              <button
-                className="link"
-                onClick={() => {
-                  if (confirm("Remove this supply route?"))
-                    void write("unlink", {
-                      sourceId: l.sourceId,
-                      destinationId: l.destinationId,
-                    });
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          ))}
+          <Pages title="Routes" size={15} rows={links}>
+            {(l) => (
+              <div className="row line" key={l.sourceId + l.destinationId}>
+                <strong>
+                  {site(l.sourceId)?.name} → {site(l.destinationId)?.name}
+                </strong>
+                <span>
+                  {l.hours} h ·{" "}
+                  {[l.sourceId, l.destinationId].every(
+                    (id) => site(id)?.status === "operating",
+                  )
+                    ? "Available"
+                    : "Suspended"}
+                </span>
+                <button
+                  className="link"
+                  onClick={() => {
+                    if (confirm("Remove this supply route?"))
+                      void write("unlink", {
+                        sourceId: l.sourceId,
+                        destinationId: l.destinationId,
+                      });
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </Pages>
         </section>
       )}
     </fieldset>

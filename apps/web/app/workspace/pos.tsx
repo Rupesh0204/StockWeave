@@ -1,6 +1,8 @@
 "use client";
+import { Pager, Stream, useView } from "./lists";
 import { useQueue } from "./offline";
 import {
+  useMemo,
   useCallback,
   useEffect,
   useRef,
@@ -86,46 +88,72 @@ function Counter({
   const sums = totals(cart, discountBps, taxBps);
   useEffect(() => {
     let active = true;
-    async function load() {
-      const target = { organizationId: org, locationId: site };
-      const data = (await request("posRegister", target)) as Register;
-      if (!active) return;
-      setRegister(data);
-      if (tab === "Receipts") {
-        const list = (await request("posHistory", {
-          ...target,
-          date: day || data.date,
-          page,
-        })) as History;
-        if (active) setHistory(list);
-      }
-    }
-    load().catch((e) => {
-      if (active) tell(e.message);
-    });
+    request("posRegister", { organizationId: org, locationId: site })
+      .then((data) => {
+        if (active) setRegister(data as Register);
+      })
+      .catch((e) => {
+        if (active) tell(e.message);
+      });
     return () => {
       active = false;
     };
-  }, [org, site, tab, day, page, revision, request]);
+  }, [org, site, tab, revision, request]);
+  const historyDate = day || snapshot?.date;
+  const [historyError, historyFailed] = useState(false);
+  useEffect(() => {
+    if (tab !== "Receipts" || !historyDate) return;
+    let active = true;
+    historyFailed(false);
+    setHistory(undefined);
+    request("posHistory", {
+      organizationId: org,
+      locationId: site,
+      date: historyDate,
+      page,
+    })
+      .then((data) => {
+        if (!active) return;
+        const result = data as History;
+        if (page > 0 && page * 20 >= result.count) {
+          go(Math.max(0, Math.ceil(result.count / 20) - 1));
+          return;
+        }
+        setHistory(result);
+      })
+      .catch((e) => {
+        if (active) {
+          historyFailed(true);
+          tell(e.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [org, site, tab, historyDate, page, revision, request]);
   const refresh = useCallback(() => {
     setHistory(undefined);
     reload((v) => v + 1);
   }, []);
   const queue = useQueue(org, site, operator, request, !!snapshot, refresh);
-  const register = snapshot && {
-    ...snapshot,
-    items: snapshot.items.map((item) => {
-      const held = queue.entries.reduce(
-        (sum, p) =>
-          sum + (p.payload.items.find((l) => l.id === item.id)?.quantity ?? 0),
-        0,
-      );
-      return {
+  const register = useMemo(() => {
+    if (!snapshot) return undefined;
+    const held = new Map<string, number>();
+    for (const entry of queue.entries)
+      for (const line of entry.payload.items)
+        held.set(line.id, (held.get(line.id) ?? 0) + line.quantity);
+    if (!held.size) return snapshot;
+    return {
+      ...snapshot,
+      items: snapshot.items.map((item) => ({
         ...item,
-        available: Math.max(0, Number((item.available - held).toFixed(3))),
-      };
-    }),
-  };
+        available: Math.max(
+          0,
+          Number((item.available - (held.get(item.id) ?? 0)).toFixed(3)),
+        ),
+      })),
+    };
+  }, [snapshot, queue.entries]);
   const ready = !!register?.operating;
   useEffect(() => {
     if (
@@ -429,49 +457,51 @@ function Counter({
                 in Inventory. Reserved and expired units cannot be sold.
               </p>
             )}
-            <div className="productResults">
-              {results.slice(0, 30).map((i) => {
-                const count = cart.find((l) => l.id === i.id)?.quantity || 0;
-                const blocked = !register.operating
-                  ? "Sales paused"
-                  : i.available <= 0
-                    ? "Out of stock"
-                    : count >= Math.min(i.available, 10000)
-                      ? "Limit reached"
-                      : "";
-                return (
-                  <article className="line" key={i.id}>
-                    <strong>{i.name}</strong>
-                    <div className="row">
-                      <small>
-                        {i.sku} · {i.available} {i.unit} available
+            <div className="productResults" key={query}>
+              <Stream rows={results} size={15} title="products">
+                {(i) => {
+                  const count = cart.find((l) => l.id === i.id)?.quantity || 0;
+                  const blocked = !register.operating
+                    ? "Sales paused"
+                    : i.available <= 0
+                      ? "Out of stock"
+                      : count >= Math.min(i.available, 10000)
+                        ? "Limit reached"
+                        : "";
+                  return (
+                    <article className="line" key={i.id}>
+                      <strong>{i.name}</strong>
+                      <div className="row">
+                        <small>
+                          {i.sku} · {i.available} {i.unit} available
+                        </small>
+                        <b>{money(i.price, i.currency)}</b>
+                      </div>
+                      <div className="row">
+                        <button
+                          className="link"
+                          onClick={() => {
+                            printLabel(i);
+                            scan(false);
+                          }}
+                        >
+                          QR & barcode
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!!blocked}
+                          onClick={() => add(i)}
+                        >
+                          {blocked || "+ Add"}
+                        </button>
+                      </div>
+                      <small role="status">
+                        {count > 0 ? count + " " + i.unit + " in bill" : ""}
                       </small>
-                      <b>{money(i.price, i.currency)}</b>
-                    </div>
-                    <div className="row">
-                      <button
-                        className="link"
-                        onClick={() => {
-                          printLabel(i);
-                          scan(false);
-                        }}
-                      >
-                        QR & barcode
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!!blocked}
-                        onClick={() => add(i)}
-                      >
-                        {blocked || "+ Add"}
-                      </button>
-                    </div>
-                    <small role="status">
-                      {count > 0 ? count + " " + i.unit + " in bill" : ""}
-                    </small>
-                  </article>
-                );
-              })}
+                    </article>
+                  );
+                }}
+              </Stream>
             </div>
             {cart.length > 0 && (
               <button
@@ -480,11 +510,6 @@ function Counter({
               >
                 View bill · {amount(due)} ↓
               </button>
-            )}
-            {results.length > 30 && (
-              <small>
-                Showing the first 30 results. Refine your search to see more.
-              </small>
             )}
           </section>
           <section className="cart">
@@ -777,7 +802,11 @@ function Counter({
                 {money(s.net, s.currency)}
               </div>
             ))}
-            {!history ? (
+            {historyError ? (
+              <button type="button" onClick={refresh}>
+                Retry receipts
+              </button>
+            ) : !history ? (
               <p>Loading…</p>
             ) : !history.count ? (
               <p>No transactions for this date.</p>
@@ -802,19 +831,16 @@ function Counter({
                 </div>
               ))
             )}
-            {history && history.count > 20 && (
-              <div className="row">
-                <button disabled={!page} onClick={() => go(page - 1)}>
-                  Previous
-                </button>
-                <button
-                  disabled={(page + 1) * 20 >= history.count}
-                  onClick={() => go(page + 1)}
-                >
-                  Next
-                </button>
-              </div>
-            )}
+            <Pager
+              title="Receipts"
+              page={page}
+              size={20}
+              total={history?.count ?? 0}
+              go={(n) => {
+                setHistory(undefined);
+                go(n);
+              }}
+            />{" "}
           </section>
         ))}
       {tab === "Return requests" && (
@@ -871,7 +897,10 @@ function refundShare(
 }
 export default function Pos({ operator, org, sites, back, request }: Props) {
   const outlets = sites.filter((s) => s.kind === "outlet");
-  const [site, select] = useState(outlets[0]?.id || "");
+  const [chosen, select] = useView("pos.site", outlets[0]?.id || "");
+  const site = outlets.some((o) => o.id === chosen)
+    ? chosen
+    : outlets[0]?.id || "";
   return (
     <div className="point">
       <div className="row">

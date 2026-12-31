@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import "./quality.css";
+import { Pager, useDelayed, useView } from "./lists";
 type Lot = {
   id: string;
   site: string;
@@ -27,6 +28,7 @@ type Lot = {
   invoices: number[] | null;
 };
 type Review = {
+  context?: Pick<Lot, "id" | "site" | "sku" | "location" | "unit" | "batch">;
   id: string;
   lot: string;
   site: string;
@@ -36,6 +38,9 @@ type Review = {
   canReview: boolean;
 };
 type Data = {
+  total?: number;
+  locations?: [string, string][];
+  summary?: { recalls: number; soon: number; held: number };
   admin: boolean;
   writer: boolean;
   lots: Lot[];
@@ -77,9 +82,10 @@ const soon = (l: Lot) =>
   l.days >= 0 &&
   l.days <= 7 &&
   l.available + l.reserved + l.quarantine + l.transit > 0;
-const ref = (l: Lot) => l.sku + " · " + l.batch + " · " + l.location;
+type Target = Pick<Lot, "site" | "id" | "sku" | "batch" | "location" | "unit">;
+const ref = (l: Target) => l.sku + " · " + l.batch + " · " + l.location;
 type Submit = (
-  lot: Lot,
+  lot: Target,
   action: string,
   note: string,
   details: object,
@@ -195,17 +201,44 @@ export default function Quality({
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const [message, tell] = useState("");
-  const [filter, view] = useState("All batches");
-  const [query, search] = useState("");
-  const [location, site] = useState("");
+  const [filter, view] = useView("quality.filter", "All batches");
+  const [query, search] = useView("quality.search", "");
+  const [location, site] = useView("quality.location", "");
   const [trace, focus] = useState<Lot>();
+  const [page, go] = useView("quality.page", 0);
+  const [tracePage, move] = useState(0);
+  const activePage = trace ? tracePage : page;
+  const term = useDelayed(query.trim());
+  const [loading, load] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
   const last = useRef({ signature: "", id: "" });
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
-    request("quality", { organizationId: org })
+    load(true);
+    request("quality", {
+      organizationId: org,
+      page: activePage,
+      ...(trace
+        ? { variantId: trace.variant, batch: trace.batch }
+        : {
+            search: term,
+            locationId: location || undefined,
+            condition: filter,
+          }),
+    })
       .then((d) => {
-        if (active) save(d as Data);
+        if (!active) return;
+        const next = d as Data;
+        if (
+          next.total !== undefined &&
+          activePage > 0 &&
+          activePage * 20 >= next.total
+        ) {
+          (trace ? move : go)(Math.max(0, Math.ceil(next.total / 20) - 1));
+          return;
+        }
+        save(next);
       })
       .catch((e) => {
         if (active) {
@@ -214,12 +247,15 @@ export default function Quality({
         }
       })
       .finally(() => {
-        if (active) wait(false);
+        if (active) {
+          wait(false);
+          load(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [request, version, org]);
+  }, [request, version, org, activePage, trace, location, term, filter, go]);
   function refresh() {
     wait(true);
     fail("");
@@ -260,20 +296,23 @@ export default function Quality({
     notice.current?.scrollIntoView({ block: "center" });
   };
   const lots = data?.lots || [];
-  const shown = lots.filter((l) =>
-    trace
-      ? l.variant === trace.variant && l.batch === trace.batch
-      : (!location || l.site === location) &&
-        (ref(l) + " " + l.name)
-          .toLowerCase()
-          .includes(query.toLowerCase().trim()) &&
-        (filter === "All batches" ||
-          (filter === "Recalls" && l.recall) ||
-          (filter === "Expiring" && soon(l)) ||
-          (filter === "Expired" && l.expired) ||
-          (filter === "Damaged" && l.damaged) ||
-          (filter === "Quarantine" && l.quarantine)),
-  );
+  const shown =
+    data?.total !== undefined
+      ? lots
+      : lots.filter((l) =>
+          trace
+            ? l.variant === trace.variant && l.batch === trace.batch
+            : (!location || l.site === location) &&
+              (ref(l) + " " + l.name)
+                .toLowerCase()
+                .includes(query.toLowerCase().trim()) &&
+              (filter === "All batches" ||
+                (filter === "Recalls" && l.recall) ||
+                (filter === "Expiring" && soon(l)) ||
+                (filter === "Expired" && l.expired) ||
+                (filter === "Damaged" && l.damaged) ||
+                (filter === "Quarantine" && l.quarantine)),
+        );
   return (
     <div className="quality">
       <div className="row">
@@ -301,22 +340,29 @@ export default function Quality({
             <div>
               Active recalls
               <strong>
-                {new Set(lots.map((l) => l.recall).filter(Boolean)).size}
+                {data.summary?.recalls ??
+                  new Set(lots.map((l) => l.recall).filter(Boolean)).size}
               </strong>
             </div>
             <div>
-              Expiring within 7 days<strong>{lots.filter(soon).length}</strong>
+              Expiring within 7 days
+              <strong>{data.summary?.soon ?? lots.filter(soon).length}</strong>
             </div>
             <div>
               Lots on hold
-              <strong>{lots.filter((l) => l.quarantine > 0).length}</strong>
+              <strong>
+                {data.summary?.held ??
+                  lots.filter((l) => l.quarantine > 0).length}
+              </strong>
             </div>
             <div>
               Disposal reviews<strong>{data.reviews.length}</strong>
             </div>
           </div>
           {data.reviews.map((r) => {
-            const l = lots.find((l) => l.id === r.lot && l.site === r.site);
+            const l =
+              r.context ??
+              lots.find((l) => l.id === r.lot && l.site === r.site);
             if (!l) return null;
             const summary = r.quantity + " " + l.unit + " · " + r.bucket;
             return (
@@ -377,28 +423,43 @@ export default function Quality({
                     type="search"
                     placeholder="SKU, product or batch"
                     value={query}
-                    onChange={(e) => search(e.target.value)}
+                    maxLength={120}
+                    onChange={(e) => {
+                      search(e.target.value);
+                      go(0);
+                    }}
                   />
                 </label>
                 <label>
                   Location
                   <select
                     value={location}
-                    onChange={(e) => site(e.target.value)}
+                    onChange={(e) => {
+                      site(e.target.value);
+                      go(0);
+                    }}
                   >
                     <option value="">All assigned sites</option>
-                    {[...new Map(lots.map((l) => [l.site, l.location]))].map(
-                      ([id, name]) => (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
-                      ),
-                    )}
+                    {(
+                      data.locations ?? [
+                        ...new Map(lots.map((l) => [l.site, l.location])),
+                      ]
+                    ).map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label>
                   Condition
-                  <select value={filter} onChange={(e) => view(e.target.value)}>
+                  <select
+                    value={filter}
+                    onChange={(e) => {
+                      view(e.target.value);
+                      go(0);
+                    }}
+                  >
                     {[
                       "All batches",
                       "Recalls",
@@ -413,71 +474,102 @@ export default function Quality({
                 </label>
               </div>
             )}
-            <p>{shown.length} matching lots</p>
-            {shown.map((l) => {
-              const inspected = l.passed + l.failed;
-              return (
-                <article
-                  className="line"
-                  key={l.site + l.id + l.revision + l.recall + version}
-                >
-                  <div className="row">
-                    <strong>
-                      {l.name} · {l.sku}
-                    </strong>
-                    {!trace && (
-                      <button className="link" onClick={() => focus(l)}>
-                        Trace batch
-                      </button>
-                    )}
-                  </div>
-                  <div>
-                    {l.location} · Batch {l.batch} · {l.unit}
-                  </div>
-                  {l.recall && (
-                    <p className="recall">
-                      Critical · Active recall · {l.reason}
-                    </p>
-                  )}
-                  {l.expires && (
-                    <p>
-                      {(l.days ?? 0) < 0
-                        ? "Expired"
-                        : soon(l)
-                          ? "Expiring soon"
-                          : "Expires"}{" "}
-                      · {l.expires}
-                    </p>
-                  )}
-                  <dl>
-                    {bins.map((k) => (
-                      <div key={k}>
-                        <dt>{k === "transit" ? "In transit" : k}</dt>
-                        <dd>{fmt(l[k])}</dd>
+            <div ref={top} style={{ scrollMarginTop: 100 }} />
+            {loading || query.trim() !== term ? (
+              <p role="status">Loading batches…</p>
+            ) : (
+              <>
+                <p>{data.total ?? shown.length} matching lots</p>
+                <Pager
+                  title="Batch"
+                  size={20}
+                  total={data.total ?? shown.length}
+                  page={activePage}
+                  go={trace ? move : go}
+                />
+                {shown.map((l) => {
+                  const inspected = l.passed + l.failed;
+                  return (
+                    <article
+                      className="line"
+                      key={l.site + l.id + l.revision + l.recall + version}
+                    >
+                      <div className="row">
+                        <strong>
+                          {l.name} · {l.sku}
+                        </strong>
+                        {!trace && (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              move(0);
+                              focus(l);
+                              top.current?.scrollIntoView();
+                            }}
+                          >
+                            Trace batch
+                          </button>
+                        )}
                       </div>
-                    ))}
-                  </dl>
-                  <small>
-                    Net sold {fmt(l.sold)} ·{" "}
-                    {inspected
-                      ? fmt(inspected) +
-                        " inspected · " +
-                        ((100 * l.failed) / inspected).toFixed(1) +
-                        "% failed"
-                      : "No inspections recorded"}
-                  </small>
-                  {!!l.invoices?.length && (
-                    <p>
-                      Affected invoices{" "}
-                      {l.invoices.map((i) => "#" + i).join(", ")}
-                    </p>
-                  )}
-                  {data.writer && (
-                    <Controls lot={l} admin={data.admin} send={send} />
-                  )}
-                </article>
-              );
-            })}
+                      <div>
+                        {l.location} · Batch {l.batch} · {l.unit}
+                      </div>
+                      {l.recall && (
+                        <p className="recall">
+                          Critical · Active recall · {l.reason}
+                        </p>
+                      )}
+                      {l.expires && (
+                        <p>
+                          {(l.days ?? 0) < 0
+                            ? "Expired"
+                            : soon(l)
+                              ? "Expiring soon"
+                              : "Expires"}{" "}
+                          · {l.expires}
+                        </p>
+                      )}
+                      <dl>
+                        {bins.map((k) => (
+                          <div key={k}>
+                            <dt>{k === "transit" ? "In transit" : k}</dt>
+                            <dd>{fmt(l[k])}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <small>
+                        Net sold {fmt(l.sold)} ·{" "}
+                        {inspected
+                          ? fmt(inspected) +
+                            " inspected · " +
+                            ((100 * l.failed) / inspected).toFixed(1) +
+                            "% failed"
+                          : "No inspections recorded"}
+                      </small>
+                      {!!l.invoices?.length && (
+                        <p>
+                          Affected invoices{" "}
+                          {l.invoices.map((i) => "#" + i).join(", ")}
+                        </p>
+                      )}
+                      {data.writer && (
+                        <Controls lot={l} admin={data.admin} send={send} />
+                      )}
+                    </article>
+                  );
+                })}
+                <Pager
+                  title="Batch"
+                  size={20}
+                  total={data.total ?? shown.length}
+                  page={activePage}
+                  go={(n) => {
+                    (trace ? move : go)(n);
+                    top.current?.scrollIntoView();
+                  }}
+                />
+              </>
+            )}
           </section>
           <section>
             <details>

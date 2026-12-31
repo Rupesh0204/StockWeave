@@ -1,7 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Pages, useView } from "./lists";
+import {
+  useMemo,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from "react";
 import "./inventory.css";
 type Site = { id: string; name: string; kind: string };
 type Item = {
+  physical?: number;
+  batches?: number;
+  inbound?: number;
+  valuation?: number | null;
   id: string;
   sku: string;
   name: string;
@@ -34,6 +46,7 @@ type Lot = Record<Bucket, number> & {
   valueMinor: number | null;
 };
 type Review = {
+  batch?: string;
   id: string;
   variantId: string;
   lotId: string;
@@ -52,7 +65,7 @@ type Snapshot = {
   manager: boolean;
   writer: boolean;
   items: Item[];
-  lots: Lot[];
+  lots?: Lot[];
   reviews: Review[];
 };
 type Entry = {
@@ -115,6 +128,58 @@ const name = (item: Item) =>
     .filter(Boolean)
     .join(" · ");
 const tabs = ["Balances", "Movement history", "Count reviews"] as const;
+function BatchDetails({
+  org,
+  site,
+  item,
+  request,
+  initial,
+  children,
+}: {
+  org: string;
+  site: string;
+  item: Item;
+  request: Props["request"];
+  initial?: Lot[];
+  children: (rows: Lot[]) => ReactNode;
+}) {
+  const [rows, set] = useState(initial),
+    [failed, fail] = useState(false),
+    [rev, retry] = useState(0);
+  useEffect(() => {
+    if (rows) return;
+    let active = true;
+    request("inventoryLots", {
+      organizationId: org,
+      locationId: site,
+      variantId: item.id,
+    })
+      .then((data) => {
+        if (active) set((data as { lots: Lot[] }).lots);
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [org, site, item.id, request, rev, rows]);
+  return rows ? (
+    children(rows)
+  ) : failed ? (
+    <button
+      type="button"
+      onClick={() => {
+        fail(false);
+        retry(rev + 1);
+      }}
+    >
+      Retry batches
+    </button>
+  ) : (
+    <p role="status">Loading batches…</p>
+  );
+}
 function Movement({
   item,
   lots,
@@ -310,14 +375,17 @@ export default function Inventory({
   back,
 }: Props) {
   const owned = sites.filter((s) => s.kind !== "retailer");
-  const [site, setSite] = useState(
+  const [chosen, setSite] = useView(
+    initialSite ? "" : "inventory.site",
     owned.find((l) => l.id === initialSite)?.id || owned[0]?.id || "",
   );
+  const site = owned.some((l) => l.id === chosen) ? chosen : owned[0]?.id || "";
   const [stock, setStock] = useState<Snapshot>();
   const [log, setLog] = useState<Entry[]>([]);
   const [tab, switchTab] = useState<(typeof tabs)[number]>("Balances");
-  const [search, find] = useState(""),
-    [low, filter] = useState(false);
+  const [search, find] = useView(initialSite ? "" : "inventory.search", ""),
+    [low, filter] = useView(initialSite ? "" : "inventory.low", false);
+  const [expanded, expand] = useState("");
   const [editor, edit] = useState(""),
     [sku, focusSku] = useState("");
   const [page, go] = useState(0),
@@ -326,35 +394,58 @@ export default function Inventory({
     [busy, wait] = useState(false);
   const retry = useRef({ payload: "", id: "" });
   const posting = useRef(false);
+  const [logPending, pending] = useState(false);
   useEffect(() => {
     if (!site) return;
     let active = true;
-    const scope = { organizationId: org, locationId: site };
-    async function read() {
-      const result = (await request("inventory", scope)) as Snapshot;
-      const entries =
-        tab === "Movement history"
-          ? ((await request("stockHistory", {
-              ...scope,
-              page,
-              variantId: sku || undefined,
-            })) as Entry[])
-          : [];
-      if (active) {
-        setStock(result);
-        setLog(entries);
-      }
-    }
-    read().catch((e) => {
-      if (active) {
-        setStock(undefined);
-        tell(e.message);
-      }
-    });
+    request("inventory", {
+      compact: true,
+      organizationId: org,
+      locationId: site,
+    })
+      .then((data) => {
+        if (active) setStock(data as Snapshot);
+      })
+      .catch((e) => {
+        if (active) {
+          setStock(undefined);
+          tell(e.message);
+        }
+      });
     return () => {
       active = false;
     };
-  }, [org, site, tab, revision, request, sku, page]);
+  }, [org, site, revision, request]);
+  useEffect(() => {
+    if (!site || tab !== "Movement history") return;
+    let active = true;
+    pending(true);
+    setLog([]);
+    request("stockHistory", {
+      organizationId: org,
+      locationId: site,
+      page,
+      variantId: sku || undefined,
+    })
+      .then((data) => {
+        if (!active) return;
+        const entries = data as Entry[];
+        if (!entries.length && page) {
+          go(page - 1);
+          return;
+        }
+        setLog(entries);
+      })
+      .catch((e) => {
+        if (active) tell(e.message);
+      })
+      .finally(() => {
+        if (active) pending(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [org, site, revision, request, sku, tab, page]);
   const scope = { organizationId: org, locationId: site };
   async function post(input: object) {
     if (posting.current) return;
@@ -403,21 +494,33 @@ export default function Inventory({
     }
   }
   const current = stock?.items.find((i) => i.id === editor);
-  const batches = (id: string) =>
-    stock?.lots.filter((l) => l.variantId === id) || [];
+  const { grouped, values, byId } = useMemo(() => {
+    const grouped = new Map<string, Lot[]>();
+    const values = new Map<string, number>();
+    const byId = new Map(stock?.items.map((i) => [i.id, i]));
+    for (const lot of stock?.lots ?? []) {
+      const rows = grouped.get(lot.variantId) ?? [];
+      rows.push(lot);
+      grouped.set(lot.variantId, rows);
+      const code = byId.get(lot.variantId)?.currency;
+      if (code && lot.valueMinor !== null)
+        values.set(code, (values.get(code) ?? 0) + lot.valueMinor);
+    }
+    if (!stock?.lots)
+      for (const item of stock?.items ?? [])
+        if (item.valuation != null)
+          values.set(
+            item.currency,
+            (values.get(item.currency) ?? 0) + item.valuation,
+          );
+    return { grouped, values, byId };
+  }, [stock]);
+  const batches = (id: string) => grouped.get(id) ?? [];
+  const term = search.trim().toLowerCase();
   const items =
     stock?.items.filter(
-      (i) =>
-        (!low || i.low) &&
-        name(i).toLowerCase().includes(search.trim().toLowerCase()),
-    ) || [];
-  const values = new Map<string, number>();
-  const byId = new Map(stock?.items.map((i) => [i.id, i]));
-  for (const l of stock?.lots || []) {
-    const code = byId.get(l.variantId)?.currency;
-    if (code && l.valueMinor !== null)
-      values.set(code, (values.get(code) || 0) + l.valueMinor);
-  }
+      (i) => (!low || i.low) && name(i).toLowerCase().includes(term),
+    ) ?? [];
   return (
     <fieldset className="network inventory" disabled={busy}>
       <div className="row">
@@ -484,10 +587,15 @@ export default function Inventory({
                 "Low or empty",
                 stock.items.filter((i) => i.low && i.active).length,
               ],
-              ["Batches", stock.lots.length],
+              [
+                "Batches",
+                stock.lots?.length ??
+                  stock.items.reduce((n, i) => n + (i.batches ?? 0), 0),
+              ],
               [
                 "In-transit batches",
-                stock.lots.filter((l) => l.transit > 0).length,
+                stock.lots?.filter((l) => l.transit > 0).length ??
+                  stock.items.reduce((n, i) => n + (i.inbound ?? 0), 0),
               ],
             ].map(([title, n]) => (
               <div key={title}>
@@ -541,15 +649,26 @@ export default function Inventory({
             )}
           </nav>
           {tab === "Balances" && current && stock.operating && stock.writer && (
-            <Movement
-              key={editor}
+            <BatchDetails
+              key={site + editor + revision}
+              org={org}
+              site={site}
+              request={request}
               item={current}
-              lots={batches(editor)}
-              today={stock.today}
-              manager={stock.manager}
-              post={post}
-              cancel={() => edit("")}
-            />
+              initial={stock.lots ? batches(editor) : undefined}
+            >
+              {(loaded) => (
+                <Movement
+                  key={editor}
+                  item={current}
+                  lots={loaded}
+                  today={stock.today}
+                  manager={stock.manager}
+                  post={post}
+                  cancel={() => edit("")}
+                />
+              )}
+            </BatchDetails>
           )}
           {tab === "Balances" && (
             <section>
@@ -573,60 +692,95 @@ export default function Inventory({
                     : "Add a product in Product catalog first."}
                 </p>
               )}
-              {items.map((i) => {
-                const rows = batches(i.id);
-                return (
-                  <article className="line" key={i.id}>
-                    <div className="row">
-                      <strong>{name(i)}</strong>
-                      <span
-                        className={
-                          "badge " + (!i.low && i.active ? "operating" : "")
-                        }
-                      >
-                        {!i.active
-                          ? "Discontinued"
-                          : i.low
-                            ? "Low stock"
-                            : "In stock"}
-                      </span>
-                      {stock.writer && stock.operating && (
-                        <button
-                          className="link"
-                          onClick={() => {
-                            edit(i.id);
-                            tell("");
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
+              <Pages key={site + term + low} rows={items} size={10} title="SKU">
+                {(i) => {
+                  const rows = batches(i.id);
+                  return (
+                    <article className="line" key={i.id}>
+                      <div className="row">
+                        <strong>{name(i)}</strong>
+                        <span
+                          className={
+                            "badge " + (!i.low && i.active ? "operating" : "")
+                          }
                         >
-                          Manage stock
-                        </button>
-                      )}
-                    </div>
-                    <p>
-                      {pretty(i.available)} available ·{" "}
-                      {pretty(rows.reduce((s, l) => s + physical(l), 0))} on
-                      hand · Minimum {pretty(i.minimum)} ({i.unit})
-                    </p>
-                    {rows.map((l) => (
-                      <div key={l.id} className="stockLot">
-                        <div>
-                          <strong>{l.batch}</strong>
-                          <small>
-                            {l.expires ? "Expires " + l.expires : "No expiry"}
-                          </small>
-                        </div>
-                        {[...bins, "transit" as const].map((b) => (
-                          <div key={b}>
-                            <small>{b}</small>
-                            {pretty(l[b])}
-                          </div>
-                        ))}
+                          {!i.active
+                            ? "Discontinued"
+                            : i.low
+                              ? "Low stock"
+                              : "In stock"}
+                        </span>
+                        {stock.writer && stock.operating && (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              edit(i.id);
+                              tell("");
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                          >
+                            Manage stock
+                          </button>
+                        )}
                       </div>
-                    ))}
-                  </article>
-                );
-              })}
+                      <p>
+                        {pretty(i.available)} available ·{" "}
+                        {pretty(
+                          i.physical ??
+                            rows.reduce((s, l) => s + physical(l), 0),
+                        )}{" "}
+                        on hand · Minimum {pretty(i.minimum)} ({i.unit})
+                      </p>
+                      <button
+                        className="link"
+                        type="button"
+                        aria-expanded={expanded === i.id}
+                        onClick={() => expand(expanded === i.id ? "" : i.id)}
+                      >
+                        {expanded === i.id ? "Hide" : "View"} batches (
+                        {i.batches ?? rows.length})
+                      </button>
+                      {expanded === i.id && (
+                        <BatchDetails
+                          key={site + i.id + revision}
+                          org={org}
+                          site={site}
+                          request={request}
+                          item={i}
+                          initial={stock.lots ? rows : undefined}
+                        >
+                          {(loaded) => (
+                            <Pages
+                              rows={loaded}
+                              size={5}
+                              title={i.sku + " batches"}
+                            >
+                              {(l) => (
+                                <div key={l.id} className="stockLot">
+                                  <div>
+                                    <strong>{l.batch}</strong>
+                                    <small>
+                                      {l.expires
+                                        ? "Expires " + l.expires
+                                        : "No expiry"}
+                                    </small>
+                                  </div>
+                                  {[...bins, "transit" as const].map((b) => (
+                                    <div key={b}>
+                                      <small>{b}</small>
+                                      {pretty(l[b])}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </Pages>
+                          )}
+                        </BatchDetails>
+                      )}
+                    </article>
+                  );
+                }}
+              </Pages>
             </section>
           )}
           {tab === "Movement history" && (
@@ -650,7 +804,11 @@ export default function Inventory({
                   ))}
                 </select>
               </div>
-              {!log.length && <p>No movements on this page.</p>}
+              {logPending ? (
+                <p role="status">Loading movements…</p>
+              ) : (
+                !log.length && <p>No movements on this page.</p>
+              )}
               {log.map((e) => (
                 <div className="line" key={e.id}>
                   <div className="row">
@@ -668,11 +826,17 @@ export default function Inventory({
                 </div>
               ))}
               <div className="row">
-                <button disabled={!page} onClick={() => go(page - 1)}>
+                <button
+                  disabled={!page || logPending}
+                  onClick={() => go(page - 1)}
+                >
                   Previous
                 </button>
                 Page {page + 1}
-                <button disabled={log.length < 25} onClick={() => go(page + 1)}>
+                <button
+                  disabled={logPending || log.length < 25}
+                  onClick={() => go(page + 1)}
+                >
                   Next
                 </button>
               </div>
@@ -686,8 +850,9 @@ export default function Inventory({
                 <div className="line" key={r.id}>
                   <strong>
                     {byId.get(r.variantId)?.sku} ·{" "}
-                    {stock.lots.find((l) => l.id === r.lotId)?.batch} ·{" "}
-                    {labels[r.type]} · {r.bucket} · {r.delta > 0 ? "+" : ""}
+                    {r.batch ??
+                      stock.lots?.find((l) => l.id === r.lotId)?.batch}{" "}
+                    · {labels[r.type]} · {r.bucket} · {r.delta > 0 ? "+" : ""}
                     {pretty(r.delta)}
                   </strong>
                   <p>

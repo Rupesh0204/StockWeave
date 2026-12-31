@@ -106,7 +106,7 @@ createRoot(document.querySelector("#root")).render(<Workspace api=""/>)
       });
       return route.fulfill({ json: { data: {} } });
     }
-    if (action === "analytics") {
+    if (action === "dashboardSales") {
       const end = Date.parse(req.postDataJSON().to);
       return route.fulfill({
         json: {
@@ -114,7 +114,7 @@ createRoot(document.querySelector("#root")).render(<Workspace api=""/>)
             lines: [34, 20, 51, 41, 32, 24, 42, 16, 31, 22, 38, 12, 27, 18].map(
               (v, i) => ({
                 day: new Date(end - i * 86400000).toISOString().slice(0, 10),
-                invoice: i,
+                bills: 1,
                 site: "shop",
                 currency: "INR",
                 direction: "sold",

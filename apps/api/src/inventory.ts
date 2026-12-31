@@ -18,7 +18,8 @@ const review = {
   bucket: z.enum(["available", "reserved", "quarantine", "damaged", "expired"]),
 };
 export const inventoryActions = {
-  inventory: z.strictObject(location),
+  inventory: z.strictObject({ ...location, compact: z.boolean().optional() }),
+  inventoryLots: z.strictObject(sku),
   stockHistory: z.strictObject({
     ...location,
     variantId: z.uuid().optional(),

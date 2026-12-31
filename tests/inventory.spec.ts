@@ -23,6 +23,8 @@ test("opening receipt, retry safety, reservation, history and mobile layout", as
  const db={items:[item],lots:[],manager:true,writer:true,operating:true,reviews:[],today:"2026-12-29"}
  let retry=""
  async function request(action,data){
+ if(action==="inventory"&&data.compact)return structuredClone({...db,lots:undefined,items:[{...item,physical:lot.available+lot.reserved,batches:db.lots.length,valuation:lot.valueMinor??0}]})
+ if(action==="inventoryLots"&&data.variantId==="sku")return structuredClone({lots:db.lots})
  if(action==="stockHistory")return events
  if(action==="stockMove"){
  if(!retry){retry=data.requestId;throw Error("Connection lost")}
@@ -81,6 +83,8 @@ test("opening receipt, retry safety, reservation, history and mobile layout", as
   await page.locator("[name=reason]").fill("Order 21");
   await click("Record change");
   await expect(page.getByText(/6 available.*8 on hand/)).toBeVisible();
+  await click("View batches (1)");
+  await expect(page.getByText(/A1/).first()).toBeVisible();
   await page.setViewportSize({ width: 370, height: 780 });
   expect(
     await page.evaluate(() => document.body.scrollWidth),

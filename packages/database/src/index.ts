@@ -86,7 +86,12 @@ export async function dispatch(
       await client`select bia.impact(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
     return row.result;
   }
-  if (action === "quality" || action === "qualityUpdate") {
+  if (action === "quality") {
+    const [row] =
+      await client`select bia.quality_page(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
+  if (action === "qualityUpdate") {
     const [row] =
       await client`select bia.quality_api(${actor}::uuid,${action},${JSON.stringify(data)}::text::jsonb) as result`;
     return row.result;
@@ -119,6 +124,19 @@ export async function dispatch(
   if (action === "reportStock") {
     const [row] =
       await client`select bia.report_stock(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
+  if (action === "dashboardSales") {
+    const [row] =
+      await client`select bia.dashboard_sales(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
+    return row.result;
+  }
+  if (
+    action === "inventoryLots" ||
+    (action === "inventory" && "compact" in data && data.compact)
+  ) {
+    const [row] =
+      await client`select bia.inventory_view(${actor}::uuid,${JSON.stringify(data)}::text::jsonb) as result`;
     return row.result;
   }
   if (action === "analytics") {

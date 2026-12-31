@@ -1,4 +1,5 @@
 "use client";
+import { Pager, useView, useVisible } from "./lists";
 import { useEffect, useState, type FormEvent } from "react";
 import "./tasks.css";
 
@@ -245,14 +246,19 @@ export default function Tasks({
     [busy, wait] = useState(false),
     [status, tell] = useState(""),
     [error, fail] = useState("");
-  const [site, filterSite] = useState(""),
-    [filter, choose] = useState<(typeof filters)[number]>("active"),
-    [page, go] = useState(0),
+  const [site, filterSite] = useView(link.alertId ? "" : "tasks.site", ""),
+    [filter, choose] = useView<(typeof filters)[number]>(
+      link.alertId ? "" : "tasks.filter",
+      "active",
+    ),
+    [page, go] = useView(link.alertId ? "" : "tasks.page", 0),
     [revision, refresh] = useState(0);
   const [linked, connect] = useState(link.alertId),
     [creating, compose] = useState(Boolean(link.alertId)),
     [destination, pick] = useState("");
+  const visible = useVisible();
   useEffect(() => {
+    if (!visible) return;
     if (busy) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -267,7 +273,7 @@ export default function Tasks({
         })) as Board;
         if (!active) return;
         if (page && page * 15 >= result.total) {
-          go(page - 1);
+          go(Math.max(0, Math.ceil(result.total / 15) - 1));
           return;
         }
         save(result);
@@ -285,7 +291,7 @@ export default function Tasks({
       active = false;
       clearTimeout(timer);
     };
-  }, [org, request, site, filter, page, revision, linked, busy]);
+  }, [visible, org, request, site, filter, page, revision, linked, busy]);
   function reset() {
     fail("");
     tell("");
@@ -482,20 +488,16 @@ export default function Tasks({
           {!board.total && (
             <p>No {filter === "mine" ? "assigned" : filter} tasks here.</p>
           )}
-          {board.total > 15 && (
-            <div className="row">
-              <button disabled={!page} onClick={() => go(page - 1)}>
-                Previous
-              </button>
-              {page + 1} / {Math.ceil(board.total / 15)}
-              <button
-                disabled={(page + 1) * 15 >= board.total}
-                onClick={() => go(page + 1)}
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <Pager
+            size={15}
+            title="Tasks"
+            go={(n) => {
+              save(undefined);
+              go(n);
+            }}
+            page={page}
+            total={board.total}
+          />
         </fieldset>
       )}
     </div>

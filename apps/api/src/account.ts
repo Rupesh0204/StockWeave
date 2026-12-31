@@ -66,7 +66,26 @@ const actions = {
   recommend: recommendInput,
   signals: z.strictObject(org),
   signalDemo: z.strictObject({ ...org, series }),
-  quality: z.strictObject(org),
+  quality: z
+    .strictObject({
+      ...org,
+      page: z.int().min(0).max(1000000).default(0),
+      search: z.string().trim().max(120).optional(),
+      condition: z
+        .enum([
+          "All batches",
+          "Recalls",
+          "Expiring",
+          "Expired",
+          "Damaged",
+          "Quarantine",
+        ])
+        .optional(),
+      locationId: z.uuid().optional(),
+      variantId: z.uuid().optional(),
+      batch: z.string().max(64).optional(),
+    })
+    .refine((x) => !!x.variantId === !!x.batch),
   qualityUpdate: z.discriminatedUnion("action", [
     z.strictObject({ ...qualityLot, action: z.literal("recall") }),
     z.strictObject({
@@ -170,6 +189,13 @@ const actions = {
     alertId: z.uuid(),
     action: z.enum(["read", "acknowledge", "mitigate"]),
   }),
+  dashboardSales: z
+    .strictObject({ ...org, from: z.iso.date(), to: z.iso.date() })
+    .refine(
+      (x) =>
+        x.from <= x.to &&
+        Date.parse(x.to) - Date.parse(x.from) <= 59 * 86400000,
+    ),
   analytics: z
     .strictObject({
       ...org,

@@ -1,3 +1,4 @@
+import { useVisible } from "./lists";
 import { Availability, type WorkDetails } from "./profile";
 import Image from "next/image";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -125,8 +126,9 @@ export default function Shell({
       d?.querySelector("input")?.focus();
     } else d?.close();
   }, [panel]);
+  const visible = useVisible();
   useEffect(() => {
-    if (!notify || offline) return;
+    if (!notify || offline || !visible) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
@@ -154,7 +156,7 @@ export default function Shell({
       alive = false;
       clearTimeout(timer);
     };
-  }, [request, org, notify, offline, page, version]);
+  }, [visible, request, org, notify, offline, page, version]);
   const term = query.trim().toLowerCase();
   useEffect(() => {
     if (panel !== "search" || term.length < 2) return;

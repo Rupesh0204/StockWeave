@@ -1,4 +1,5 @@
 "use client";
+import { Pager } from "./lists";
 import { useEffect, useState, type FormEvent } from "react";
 import { download, printReport, type Report } from "./export-report";
 import "./reports.css";
@@ -92,20 +93,13 @@ function Preview({ report: r }: { report: Report }) {
               </tbody>
             </table>
           </div>
-          {r.rows.length > 25 && (
-            <div className="row">
-              <button disabled={!page} onClick={() => go(page - 1)}>
-                Previous
-              </button>
-              {page + 1} / {Math.ceil(r.rows.length / 25)}
-              <button
-                disabled={(page + 1) * 25 >= r.rows.length}
-                onClick={() => go(page + 1)}
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <Pager
+            total={r.rows.length}
+            page={page}
+            size={25}
+            go={go}
+            title="Report rows"
+          />
         </>
       )}
     </section>

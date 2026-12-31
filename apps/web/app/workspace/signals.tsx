@@ -1,4 +1,5 @@
 "use client";
+import { Stream, useView, useVisible } from "./lists";
 import { useEffect, useState } from "react";
 import {
   events,
@@ -260,9 +261,11 @@ export default function Signals({
   const [error, fail] = useState("");
   const [revision, reload] = useState(0);
   const [demo, simulate] = useState(false);
-  const [search, query] = useState("");
-  const [filter, choose] = useState("All");
+  const [search, query] = useView("signals.search", "");
+  const [filter, choose] = useView("signals.filter", "All");
+  const visible = useVisible();
   useEffect(() => {
+    if (!visible) return;
     if (demo) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -289,7 +292,7 @@ export default function Signals({
       active = false;
       clearTimeout(timer);
     };
-  }, [org, request, demo, revision]);
+  }, [visible, org, request, demo, revision]);
   const all = feed?.items || [];
   const flagged = all.filter((i) => unusual(i.result));
   const regional = flagged.filter((i) => i.peers >= 2);
@@ -386,26 +389,33 @@ export default function Signals({
                 : "No matching sales signals."}
             </section>
           )}
-          {rows.map((i) => (
-            <section key={i.location_id + i.variant_id}>
-              <h2>
-                {i.location} · {i.sku}
-              </h2>
-              <small>
-                {i.name} · {i.region}
-              </small>
-              {i.business_day !== i.yesterday && (
-                <p role="status">Previous result · latest check pending</p>
-              )}
-              {unusual(i.result) && i.peers >= 2 && (
-                <p className="notice">
-                  Regional pattern · {i.peers} visible outlets in {i.region}{" "}
-                  reported the same change for this SKU on {i.business_day}.
-                </p>
-              )}
-              <Evidence result={i.result} unit={i.unit} />
-            </section>
-          ))}
+          <Stream
+            title="signals"
+            key={JSON.stringify([filter, search])}
+            rows={rows}
+            size={8}
+          >
+            {(i) => (
+              <section key={i.location_id + i.variant_id}>
+                <h2>
+                  {i.location} · {i.sku}
+                </h2>
+                <small>
+                  {i.name} · {i.region}
+                </small>
+                {i.business_day !== i.yesterday && (
+                  <p role="status">Previous result · latest check pending</p>
+                )}
+                {unusual(i.result) && i.peers >= 2 && (
+                  <p className="notice">
+                    Regional pattern · {i.peers} visible outlets in {i.region}{" "}
+                    reported the same change for this SKU on {i.business_day}.
+                  </p>
+                )}
+                <Evidence result={i.result} unit={i.unit} />
+              </section>
+            )}
+          </Stream>
         </>
       )}
       <section>

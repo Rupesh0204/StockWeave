@@ -8,6 +8,8 @@ import {
   type WorkDetails,
 } from "./profile";
 import EmailCheck from "./email-check";
+import { createReadPool } from "./requests";
+import { ViewScope, Pages } from "./lists";
 import Shell from "./shell";
 import Dashboard from "./dashboard";
 import { modules, initials, type Page, type Navigate } from "./navigation";
@@ -166,6 +168,7 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [challenge, requireCode] = useState(false);
+  const [pool] = useState(createReadPool);
   const [info, setInfo] = useState<Overview>();
   const [page, setPage] = useState<Page>("home");
   const [query, setQuery] = useState("");
@@ -413,20 +416,33 @@ export default function Workspace({ api }: { api: string }) {
         count((n) => n + 1);
       }, 350);
       try {
-        return await send(action, data, expectedUser);
+        return await pool.run(action, data, () =>
+          send(action, data, expectedUser),
+        );
       } finally {
         clearTimeout(timer);
         if (shown) count((n) => Math.max(0, n - 1));
       }
     },
-    [send],
+    [send, pool],
   );
   useEffect(() => {
     const auth = browser().auth;
+    let identity = "";
     const {
       data: { subscription },
     } = auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") location.replace("/login");
+      if (event === "SIGNED_OUT") {
+        pool.clear();
+        location.replace("/login");
+        return;
+      }
+      if (session && identity && identity !== session.user.id) {
+        pool.clear();
+        location.reload();
+        return;
+      }
+      if (session) identity = session.user.id;
       if (session) {
         identify(session.user.id);
         login(session.user.last_sign_in_at ?? "");
@@ -434,11 +450,19 @@ export default function Workspace({ api }: { api: string }) {
       }
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [pool]);
+  const [selection, setSelection] = useState<{
+    org: string;
+    revision: number;
+    info: Overview;
+  }>();
   useEffect(() => {
     let active = true;
     async function load() {
-      const overview: Overview = await request("overview");
+      const overview: Overview =
+        selection?.org === org && selection.revision === revision
+          ? selection.info
+          : await request("overview");
       if (!active) return;
       setInfo(overview);
       const selected =
@@ -450,6 +474,7 @@ export default function Workspace({ api }: { api: string }) {
         setPage("home");
         setQuery("");
         toggleChat(false);
+        setSelection({ org: selected, revision, info: overview });
         select(selected);
         return;
       }
@@ -468,7 +493,7 @@ export default function Workspace({ api }: { api: string }) {
     return () => {
       active = false;
     };
-  }, [request, revision, org]);
+  }, [request, revision, org, selection]);
   async function act(action: string, data: object, form?: HTMLFormElement) {
     setBusy(true);
     tell("");
@@ -478,6 +503,7 @@ export default function Workspace({ api }: { api: string }) {
       if (action === "create" || action === "accept") {
         setPage("home");
         setQuery("");
+        setSelection(undefined);
         select(result.organizationId);
       }
       setTeam(undefined);
@@ -650,69 +676,85 @@ export default function Workspace({ api }: { api: string }) {
                   </section>
                   <section>
                     <h2>Team members</h2>
-                    {team.members.map((m) => (
-                      <div
-                        id={"person-" + m.id}
-                        className={
-                          "line" + (query === m.id ? " swSelected" : "")
-                        }
-                        key={m.id}
-                      >
-                        <div className="swMember">
-                          <span className="swAvatar">{initials(m.name)}</span>
-                          <div>
-                            <strong>{m.name}</strong>
-                            <small>
-                              {[human(m.role), m.jobTitle, m.department]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </small>
-                            <small>
-                              {team.locations.find((l) => l.id === m.locationId)
-                                ?.name ??
-                                team.regions?.find((r) => r.id === m.regionId)
-                                  ?.name ??
-                                (m.locationId || m.regionId
-                                  ? "Assigned scope"
-                                  : "Organization-wide")}
-                            </small>
+                    <Pages
+                      key={query}
+                      title="Team"
+                      size={15}
+                      rows={team.members}
+                      initialIndex={team.members.findIndex(
+                        (m) => m.id === query,
+                      )}
+                    >
+                      {(m) => (
+                        <div
+                          id={"person-" + m.id}
+                          className={
+                            "line" + (query === m.id ? " swSelected" : "")
+                          }
+                          key={m.id}
+                        >
+                          <div className="swMember">
+                            <span className="swAvatar">{initials(m.name)}</span>
+                            <div>
+                              <strong>{m.name}</strong>
+                              <small>
+                                {[human(m.role), m.jobTitle, m.department]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </small>
+                              <small>
+                                {team.locations.find(
+                                  (l) => l.id === m.locationId,
+                                )?.name ??
+                                  team.regions?.find((r) => r.id === m.regionId)
+                                    ?.name ??
+                                  (m.locationId || m.regionId
+                                    ? "Assigned scope"
+                                    : "Organization-wide")}
+                              </small>
+                            </div>
+                            <Availability person={m} />
                           </div>
-                          <Availability person={m} />
-                        </div>
-                        {m.role !== "owner" &&
-                          (team.role === "owner" || m.role !== "admin") && (
-                            <details>
-                              <summary>Manage access</summary>
-                              <form
-                                onSubmit={submit("assign", {
-                                  organizationId: org,
-                                  userId: m.id,
-                                })}
-                              >
-                                <RoleFields team={team} member={m} />
-                                <button>Save role</button>
-                              </form>
-                              <button
-                                className="link"
-                                onClick={() => {
-                                  if (
-                                    !m.active ||
-                                    confirm(
-                                      "Disable this membership and cancel their outstanding invitations?",
+                          {m.role !== "owner" &&
+                            (team.role === "owner" || m.role !== "admin") && (
+                              <details>
+                                <summary>Manage access</summary>
+                                <form
+                                  onSubmit={submit("assign", {
+                                    organizationId: org,
+                                    userId: m.id,
+                                  })}
+                                >
+                                  <RoleFields team={team} member={m} />
+                                  <button>Save role</button>
+                                </form>
+                                <button
+                                  className="link"
+                                  onClick={() => {
+                                    if (
+                                      !m.active ||
+                                      confirm(
+                                        "Disable this membership and cancel their outstanding invitations?",
+                                      )
                                     )
-                                  )
-                                    void act(m.active ? "disable" : "enable", {
-                                      organizationId: org,
-                                      userId: m.id,
-                                    });
-                                }}
-                              >
-                                {m.active ? "Disable access" : "Restore access"}
-                              </button>
-                            </details>
-                          )}
-                      </div>
-                    ))}
+                                      void act(
+                                        m.active ? "disable" : "enable",
+                                        {
+                                          organizationId: org,
+                                          userId: m.id,
+                                        },
+                                      );
+                                  }}
+                                >
+                                  {m.active
+                                    ? "Disable access"
+                                    : "Restore access"}
+                                </button>
+                              </details>
+                            )}
+                        </div>
+                      )}
+                    </Pages>
                   </section>
                 </>
               )}
@@ -800,207 +842,210 @@ export default function Workspace({ api }: { api: string }) {
     ([id]) => id === page,
   );
   return (
-    <Shell
-      key={operator + org}
-      org={org}
-      name={info.name}
-      email={email}
-      role={team.role}
-      work={team}
-      organizations={info.organizations}
-      locations={team.locations}
-      members={team.members}
-      invites={info.invitations.length}
-      page={page}
-      go={go}
-      switchOrg={(id) => {
-        setTeam(undefined);
-        go("home");
-        toggleChat(false);
-        select(id);
-      }}
-      logout={logout}
-      request={request}
-      pending={inFlight > 0}
-      refresh={() => refresh((v) => v + 1)}
-      version={version}
-      bot={chat}
-      ask={toggleChat}
-    >
-      {banner}
-      {info.invitations.length > 0 && page === "home" && (
-        <button className="link" onClick={() => go("profile")}>
-          Review invitations ({info.invitations.length})
-        </button>
-      )}
-      {!permitted ? (
-        <button onClick={() => go("home")}>Return to overview</button>
-      ) : page === "profile" ? (
-        account
-      ) : page === "tasks" ? (
-        <Tasks
-          key={org}
-          org={org}
-          request={request}
-          link={tasks}
-          back={() => go(tasks.alertId ? "alerts" : "home")}
-        />
-      ) : page === "reports" ? (
-        <Reports
-          org={org}
-          key={org}
-          company={current.name}
-          sites={team.locations}
-          warehouse={team.role === "warehouse_manager"}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "imports" ? (
-        <Integrations
-          key={org}
-          org={org}
-          sites={team.locations}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "scenarios" ? (
-        <Scenarios
-          org={org}
-          key={org}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "impact" ? (
-        <Impact
-          plan={
-            team.role === "analyst"
-              ? undefined
-              : (d) => {
-                  go("transfers");
-                  setDraft(d);
-                }
-          }
-          key={org}
-          org={org}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "signals" ? (
-        <Signals
-          key={org}
-          org={org}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "forecast" ? (
-        <Forecast
-          key={org}
-          org={org}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "quality" ? (
-        <Quality
-          key={org}
-          org={org}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "transfers" ? (
-        <Transfers
-          key={org}
-          org={org}
-          request={request}
-          draft={draft}
-          back={() => go("home")}
-        />
-      ) : page === "supply" ? (
-        <Supply
-          plan={
-            team.role === "analyst"
-              ? undefined
-              : (d) => {
-                  go("transfers");
-                  setDraft(d);
-                }
-          }
-          key={org}
-          org={org}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "alerts" ? (
-        <Alerts
-          key={org}
-          org={org}
-          request={request}
-          open
-          task={(link) => {
-            go("tasks");
-            setTasks(link);
-          }}
-          toggle={() => go("home")}
-        />
-      ) : page === "analytics" ? (
-        <Analytics
-          key={org}
-          org={org}
-          sites={team.locations}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "sim" ? (
-        <Simulator key={org} back={() => go("home")} />
-      ) : page === "pos" ? (
-        <Pos
-          operator={operator}
-          key={org}
-          org={org}
-          sites={team.locations}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "inventory" ? (
-        <Inventory
-          initialSite={query}
-          key={org + query}
-          org={org}
-          sites={team.locations}
-          request={request}
-          back={() => go("home")}
-        />
-      ) : page === "catalog" ? (
-        <Catalog
-          initialSearch={query}
-          key={org + query}
-          org={org}
-          request={request}
-          back={() => {
-            go("home");
-            reload((v) => v + 1);
-          }}
-        />
-      ) : team.members && page === "network" ? (
-        <Network
-          key={org}
-          org={org}
-          request={request}
-          refresh={() => reload((v) => v + 1)}
-          team={() => go("profile")}
-        />
-      ) : (
-        <Dashboard
-          org={org}
-          name={info.name || email}
-          role={team.role}
-          locations={team.locations}
-          go={go}
-          request={request}
-          version={version}
-          refresh={() => refresh((v) => v + 1)}
-          ask={() => toggleChat(true)}
-        />
-      )}
-    </Shell>
+    <ViewScope key={operator + org + team.role}>
+      <Shell
+        key={operator + org}
+        org={org}
+        name={info.name}
+        email={email}
+        role={team.role}
+        work={team}
+        organizations={info.organizations}
+        locations={team.locations}
+        members={team.members}
+        invites={info.invitations.length}
+        page={page}
+        go={go}
+        switchOrg={(id) => {
+          setTeam(undefined);
+          go("home");
+          toggleChat(false);
+          setSelection(undefined);
+          select(id);
+        }}
+        logout={logout}
+        request={request}
+        pending={inFlight > 0}
+        refresh={() => refresh((v) => v + 1)}
+        version={version}
+        bot={chat}
+        ask={toggleChat}
+      >
+        {banner}
+        {info.invitations.length > 0 && page === "home" && (
+          <button className="link" onClick={() => go("profile")}>
+            Review invitations ({info.invitations.length})
+          </button>
+        )}
+        {!permitted ? (
+          <button onClick={() => go("home")}>Return to overview</button>
+        ) : page === "profile" ? (
+          account
+        ) : page === "tasks" ? (
+          <Tasks
+            key={org}
+            org={org}
+            request={request}
+            link={tasks}
+            back={() => go(tasks.alertId ? "alerts" : "home")}
+          />
+        ) : page === "reports" ? (
+          <Reports
+            org={org}
+            key={org}
+            company={current.name}
+            sites={team.locations}
+            warehouse={team.role === "warehouse_manager"}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "imports" ? (
+          <Integrations
+            key={org}
+            org={org}
+            sites={team.locations}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "scenarios" ? (
+          <Scenarios
+            org={org}
+            key={org}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "impact" ? (
+          <Impact
+            plan={
+              team.role === "analyst"
+                ? undefined
+                : (d) => {
+                    go("transfers");
+                    setDraft(d);
+                  }
+            }
+            key={org}
+            org={org}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "signals" ? (
+          <Signals
+            key={org}
+            org={org}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "forecast" ? (
+          <Forecast
+            key={org}
+            org={org}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "quality" ? (
+          <Quality
+            key={org}
+            org={org}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "transfers" ? (
+          <Transfers
+            key={org}
+            org={org}
+            request={request}
+            draft={draft}
+            back={() => go("home")}
+          />
+        ) : page === "supply" ? (
+          <Supply
+            plan={
+              team.role === "analyst"
+                ? undefined
+                : (d) => {
+                    go("transfers");
+                    setDraft(d);
+                  }
+            }
+            key={org}
+            org={org}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "alerts" ? (
+          <Alerts
+            key={org}
+            org={org}
+            request={request}
+            open
+            task={(link) => {
+              go("tasks");
+              setTasks(link);
+            }}
+            toggle={() => go("home")}
+          />
+        ) : page === "analytics" ? (
+          <Analytics
+            key={org}
+            org={org}
+            sites={team.locations}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "sim" ? (
+          <Simulator key={org} back={() => go("home")} />
+        ) : page === "pos" ? (
+          <Pos
+            operator={operator}
+            key={org}
+            org={org}
+            sites={team.locations}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "inventory" ? (
+          <Inventory
+            initialSite={query}
+            key={org + query}
+            org={org}
+            sites={team.locations}
+            request={request}
+            back={() => go("home")}
+          />
+        ) : page === "catalog" ? (
+          <Catalog
+            initialSearch={query}
+            key={org + query}
+            org={org}
+            request={request}
+            back={() => {
+              go("home");
+              reload((v) => v + 1);
+            }}
+          />
+        ) : team.members && page === "network" ? (
+          <Network
+            key={org}
+            org={org}
+            request={request}
+            refresh={() => reload((v) => v + 1)}
+            team={() => go("profile")}
+          />
+        ) : (
+          <Dashboard
+            org={org}
+            name={info.name || email}
+            role={team.role}
+            locations={team.locations}
+            go={go}
+            request={request}
+            version={version}
+            refresh={() => refresh((v) => v + 1)}
+            ask={() => toggleChat(true)}
+          />
+        )}
+      </Shell>
+    </ViewScope>
   );
 }

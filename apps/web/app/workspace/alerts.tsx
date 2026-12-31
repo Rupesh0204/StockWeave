@@ -1,4 +1,5 @@
 "use client";
+import { Pager, useView, useVisible } from "./lists";
 import { useEffect, useState } from "react";
 import "./alerts.css";
 
@@ -50,15 +51,20 @@ const stamp = (s: string) =>
   });
 const filters = ["active", "unread", "resolved"] as const;
 export default function Alerts({ org, request, open, toggle, task }: Props) {
-  const [filter, choose] = useState<(typeof filters)[number]>("active");
-  const [page, go] = useState(0);
+  const [filter, choose] = useView<(typeof filters)[number]>(
+    "alerts.filter",
+    "active",
+  );
+  const [page, go] = useView("alerts.page", 0);
   const [revision, reload] = useState(0);
   const [busy, wait] = useState(false);
   const [feed, setFeed] = useState<Feed>();
   const [error, tell] = useState("");
   const [failed, offline] = useState(false);
   const [updated, at] = useState("");
+  const visible = useVisible();
   useEffect(() => {
+    if (!visible) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
@@ -70,7 +76,7 @@ export default function Alerts({ org, request, open, toggle, task }: Props) {
         })) as Feed;
         if (!alive) return;
         if (page > 0 && page * 20 >= next.total) {
-          go(page - 1);
+          go(Math.max(0, Math.ceil(next.total / 20) - 1));
           return;
         }
         setFeed(next);
@@ -90,7 +96,7 @@ export default function Alerts({ org, request, open, toggle, task }: Props) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [org, request, filter, page, revision, open]);
+  }, [visible, org, request, filter, page, revision, open]);
   async function update(alertId: string, action: string) {
     wait(true);
     tell("");
@@ -261,29 +267,16 @@ export default function Alerts({ org, request, open, toggle, task }: Props) {
               </section>
             );
           })}
-          {feed.total > 20 && (
-            <div className="row">
-              <button
-                disabled={!page}
-                onClick={() => {
-                  setFeed(undefined);
-                  go(page - 1);
-                }}
-              >
-                Previous
-              </button>
-              {page + 1} / {Math.ceil(feed.total / 20)}
-              <button
-                disabled={(page + 1) * 20 >= feed.total}
-                onClick={() => {
-                  setFeed(undefined);
-                  go(page + 1);
-                }}
-              >
-                Next
-              </button>
-            </div>
-          )}
+          <Pager
+            size={20}
+            title="Alerts"
+            page={page}
+            total={feed.total}
+            go={(n) => {
+              setFeed(undefined);
+              go(n);
+            }}
+          />
         </>
       )}
     </div>

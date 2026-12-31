@@ -1,4 +1,5 @@
 "use client";
+import { Pages, useView } from "./lists";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import "./transfers.css";
 export type Draft = {
@@ -78,7 +79,10 @@ export default function Transfers({
     draft.sourceId ? draft.sourceId + "/" + draft.destinationId : "",
   );
   const [variantId, select] = useState(draft.variantId || "");
-  const [filter, view] = useState("Active");
+  const [filter, view] = useView(
+    draft.variantId ? "" : "transfers.filter",
+    "Active",
+  );
   const last = useRef({ key: "", id: "" });
   const running = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
@@ -281,172 +285,177 @@ export default function Transfers({
             ))}
           </div>
           {!orders.length && <p>No transfers in this view.</p>}
-          {orders.map((o) => {
-            const pending = o.state === "requested",
-              approved = o.state === "approved",
-              moving = ["partial", "shipped"].includes(o.state);
-            const meta = { transferId: o.id, revision: o.revision };
-            const summary =
-              o.quantity +
-              " " +
-              o.sku +
-              " · " +
-              o.source +
-              " → " +
-              o.destination;
-            const act = (action: string) => void send(action, meta, summary);
-            return (
-              <section key={o.id + "-" + o.revision}>
-                <div className="row">
-                  <strong>
-                    {o.source} → {o.destination}
-                  </strong>
-                  <b>{o.state}</b>
-                </div>
-                <h2>
-                  {o.sku} · {o.quantity} {o.unit}
-                </h2>
-                <small>
-                  #{o.id.slice(0, 8)} · {fmt(o.created)}{" "}
-                  {o.mine && " · Your request"}
-                </small>
-                {o.eta && (approved || moving) && (
-                  <p>Estimated arrival {fmt(o.eta)}</p>
-                )}
-                {pending && o.mine && <p>Waiting for a second approver.</p>}
-                <div className="row">
-                  {pending && o.review && (
-                    <>
-                      <button onClick={() => act("approve")}>
-                        Approve and reserve
-                      </button>
-                      <button className="link" onClick={() => act("reject")}>
-                        Reject
-                      </button>
-                    </>
-                  )}
-                  {approved && o.send && (
-                    <button onClick={() => act("dispatch")}>
-                      Confirm dispatch
-                    </button>
-                  )}
-                  {(pending || approved) && o.cancel && (
-                    <button className="link" onClick={() => act("cancel")}>
-                      Cancel transfer
-                    </button>
-                  )}
-                </div>
-                {o.lots.map((b) => (
-                  <article key={b.id} className="line">
+          <Pages key={filter} title="Transfers" size={12} rows={orders}>
+            {(o) => {
+              const pending = o.state === "requested",
+                approved = o.state === "approved",
+                moving = ["partial", "shipped"].includes(o.state);
+              const meta = { transferId: o.id, revision: o.revision };
+              const summary =
+                o.quantity +
+                " " +
+                o.sku +
+                " · " +
+                o.source +
+                " → " +
+                o.destination;
+              const act = (action: string) => void send(action, meta, summary);
+              return (
+                <section key={o.id + "-" + o.revision}>
+                  <div className="row">
                     <strong>
-                      Batch {b.batch} · {b.quantity} {o.unit}
+                      {o.source} → {o.destination}
                     </strong>
-                    {b.expires && <small> · Expires {b.expires}</small>}
-                    {(moving || o.state === "received") && (
-                      <p>
-                        Accepted {b.accepted} · Held {b.held} · Outstanding{" "}
-                        {left(b)} · Disputed {b.disputed}
-                      </p>
-                    )}
-                    {moving && o.receive && left(b) > 0 && (
+                    <b>{o.state}</b>
+                  </div>
+                  <h2>
+                    {o.sku} · {o.quantity} {o.unit}
+                  </h2>
+                  <small>
+                    #{o.id.slice(0, 8)} · {fmt(o.created)}{" "}
+                    {o.mine && " · Your request"}
+                  </small>
+                  {o.eta && (approved || moving) && (
+                    <p>Estimated arrival {fmt(o.eta)}</p>
+                  )}
+                  {pending && o.mine && <p>Waiting for a second approver.</p>}
+                  <div className="row">
+                    {pending && o.review && (
                       <>
-                        <small>
-                          Enter newly received quantities and the total still
-                          disputed after this delivery. Missing units remain in
-                          transit. Expired deliveries go to expired stock.
-                        </small>
-                        <form
-                          className="shipForm"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const f = new FormData(e.currentTarget);
-                            const accepted = Number(f.get("accepted")),
-                              held = Number(f.get("held")),
-                              disputed = Number(f.get("disputed")),
-                              note = String(f.get("note")).trim();
-                            if (
-                              Math.round((accepted + held + disputed) * 1000) >
-                                Math.round(left(b) * 1000) ||
-                              accepted + held + disputed === 0 ||
-                              ((held || disputed) && !note)
-                            ) {
-                              fail(
-                                "Check outstanding quantity. Add a note for quarantined or disputed units.",
-                              );
-                              notice.current?.scrollIntoView();
-                              return;
-                            }
-                            void send(
-                              "receive",
-                              {
-                                ...meta,
-                                lotId: b.id,
-                                accepted,
-                                held,
-                                disputed,
-                                note,
-                              },
-                              o.sku +
-                                " · " +
-                                b.batch +
-                                " at " +
-                                o.destination +
-                                " · Accept " +
-                                accepted +
-                                " · Hold " +
-                                held +
-                                " · Dispute " +
-                                disputed,
-                            );
-                          }}
-                        >
-                          {["accepted", "held", "disputed"].map((k) => (
-                            <label key={k}>
-                              {k === "held"
-                                ? "Quarantine"
-                                : k === "accepted"
-                                  ? "Accept"
-                                  : "Still disputed"}
-                              <input
-                                name={k}
-                                type="number"
-                                step={step(o.unit)}
-                                required
-                                min="0"
-                                max={left(b)}
-                                defaultValue={k === "disputed" ? b.disputed : 0}
-                              />
-                            </label>
-                          ))}
-                          <label>
-                            Receipt note
-                            <input name="note" maxLength={300} />
-                          </label>
-                          <button>Record delivery</button>
-                        </form>
+                        <button onClick={() => act("approve")}>
+                          Approve and reserve
+                        </button>
+                        <button className="link" onClick={() => act("reject")}>
+                          Reject
+                        </button>
                       </>
                     )}
-                  </article>
-                ))}
-                <details>
-                  <summary>Activity · {o.history.length}</summary>
-                  {o.history.map((h, i) => (
-                    <div key={i} className="line">
-                      {fmt(h.at)} · {h.action}{" "}
-                      {h.action === "receive" &&
-                        " · Accepted " +
-                          h.accepted +
-                          " · Held " +
-                          h.held +
-                          " · Disputed " +
-                          h.disputed}
-                      <div>{h.note}</div>
-                    </div>
+                    {approved && o.send && (
+                      <button onClick={() => act("dispatch")}>
+                        Confirm dispatch
+                      </button>
+                    )}
+                    {(pending || approved) && o.cancel && (
+                      <button className="link" onClick={() => act("cancel")}>
+                        Cancel transfer
+                      </button>
+                    )}
+                  </div>
+                  {o.lots.map((b) => (
+                    <article key={b.id} className="line">
+                      <strong>
+                        Batch {b.batch} · {b.quantity} {o.unit}
+                      </strong>
+                      {b.expires && <small> · Expires {b.expires}</small>}
+                      {(moving || o.state === "received") && (
+                        <p>
+                          Accepted {b.accepted} · Held {b.held} · Outstanding{" "}
+                          {left(b)} · Disputed {b.disputed}
+                        </p>
+                      )}
+                      {moving && o.receive && left(b) > 0 && (
+                        <>
+                          <small>
+                            Enter newly received quantities and the total still
+                            disputed after this delivery. Missing units remain
+                            in transit. Expired deliveries go to expired stock.
+                          </small>
+                          <form
+                            className="shipForm"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const f = new FormData(e.currentTarget);
+                              const accepted = Number(f.get("accepted")),
+                                held = Number(f.get("held")),
+                                disputed = Number(f.get("disputed")),
+                                note = String(f.get("note")).trim();
+                              if (
+                                Math.round(
+                                  (accepted + held + disputed) * 1000,
+                                ) > Math.round(left(b) * 1000) ||
+                                accepted + held + disputed === 0 ||
+                                ((held || disputed) && !note)
+                              ) {
+                                fail(
+                                  "Check outstanding quantity. Add a note for quarantined or disputed units.",
+                                );
+                                notice.current?.scrollIntoView();
+                                return;
+                              }
+                              void send(
+                                "receive",
+                                {
+                                  ...meta,
+                                  lotId: b.id,
+                                  accepted,
+                                  held,
+                                  disputed,
+                                  note,
+                                },
+                                o.sku +
+                                  " · " +
+                                  b.batch +
+                                  " at " +
+                                  o.destination +
+                                  " · Accept " +
+                                  accepted +
+                                  " · Hold " +
+                                  held +
+                                  " · Dispute " +
+                                  disputed,
+                              );
+                            }}
+                          >
+                            {["accepted", "held", "disputed"].map((k) => (
+                              <label key={k}>
+                                {k === "held"
+                                  ? "Quarantine"
+                                  : k === "accepted"
+                                    ? "Accept"
+                                    : "Still disputed"}
+                                <input
+                                  name={k}
+                                  type="number"
+                                  step={step(o.unit)}
+                                  required
+                                  min="0"
+                                  max={left(b)}
+                                  defaultValue={
+                                    k === "disputed" ? b.disputed : 0
+                                  }
+                                />
+                              </label>
+                            ))}
+                            <label>
+                              Receipt note
+                              <input name="note" maxLength={300} />
+                            </label>
+                            <button>Record delivery</button>
+                          </form>
+                        </>
+                      )}
+                    </article>
                   ))}
-                </details>
-              </section>
-            );
-          })}
+                  <details>
+                    <summary>Activity · {o.history.length}</summary>
+                    {o.history.map((h, i) => (
+                      <div key={i} className="line">
+                        {fmt(h.at)} · {h.action}{" "}
+                        {h.action === "receive" &&
+                          " · Accepted " +
+                            h.accepted +
+                            " · Held " +
+                            h.held +
+                            " · Disputed " +
+                            h.disputed}
+                        <div>{h.note}</div>
+                      </div>
+                    ))}
+                  </details>
+                </section>
+              );
+            }}
+          </Pages>
         </fieldset>
       )}
     </div>
