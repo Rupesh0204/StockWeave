@@ -12,6 +12,7 @@ test("organization network enforces tenant and administrator scope", async () =>
       "migrations/001_foundation.sql",
       "migrations/002_access.sql",
       "migrations/003_network.sql",
+      "migrations/020_profiles.sql",
       "seed.sql",
     ])
       await db.exec(readFileSync(file, "utf8"));
@@ -79,6 +80,10 @@ test("organization network enforces tenant and administrator scope", async () =>
       latitude: 21.17,
       status: "paused",
     });
+    await call("location", { ...site, id: source.id, status: "maintenance" });
+    expect(
+      (await call("network")).locations.find((l) => l.id === source.id)?.status,
+    ).toBe("maintenance");
     await call("unlink", link);
     expect((await call("network")).links).toHaveLength(0);
   } finally {

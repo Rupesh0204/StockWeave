@@ -32,7 +32,11 @@ export default function Assistant({
   org,
   request,
   back,
-}: Pick<Planning, "org" | "request"> & { back: () => void }) {
+  embedded = false,
+}: Pick<Planning, "org" | "request"> & {
+  back: () => void;
+  embedded?: boolean;
+}) {
   const [options, setOptions] = useState<Options>(),
     [demo, sample] = useState(false),
     [locationId, pick] = useState(""),
@@ -92,13 +96,17 @@ export default function Assistant({
   const enabled = demo || Boolean(variantId);
   return (
     <div className="assistant impact">
-      <button className="link" onClick={back}>
-        ← Workspace
-      </button>
-      <div className="row">
-        <h2>Ask StockWeave</h2>
-        <small>Read-only · English</small>
-      </div>
+      {!embedded && (
+        <>
+          <button className="link" onClick={back}>
+            ← Workspace
+          </button>
+          <div className="row">
+            <h2>Ask StockWeave</h2>
+            <small>Read-only · English</small>
+          </div>
+        </>
+      )}
       <p>
         Choose the scope here, then ask one question about stock, demand,
         shortages, revenue risk or replenishment.

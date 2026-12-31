@@ -1,0 +1,554 @@
+.swHeading > div:first-child small {
+  display: block;
+  margin-top: 9px;
+}
+.swHeading small:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #1db58a;
+  box-shadow: 0 0 0 3px #19ab8b19;
+  border-radius: 50%;
+  margin: 0 9px 2px 4px;
+}
+.swHeading .row {
+  gap: 8px;
+}
+.swHeading .row :is(select, button) {
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 42px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: white;
+  color: var(--deep);
+  padding: 10px 12px;
+}
+.swHeading .row button.swDark {
+  background: var(--deep);
+  color: white;
+  border: 0;
+}
+.swStats,
+.swMiddle,
+.swStack,
+.swQuick {
+  display: grid;
+  gap: 16px;
+}
+.swStats {
+  margin: 22px 0 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.swStats .swTile,
+.swCard {
+  display: block;
+  position: relative;
+  text-align: left;
+  padding: 20px;
+  background: white;
+  color: var(--deep);
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  min-width: 0;
+  box-shadow: 0 4px 12px #2a235304;
+}
+.swTile > span,
+.swInsight span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.swTile > span {
+  color: #52586c;
+}
+.swTile i {
+  background: #efedff;
+  color: #634cec;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+}
+.swTile:nth-child(2) i {
+  background: #dcf8f8;
+  color: #008d9c;
+}
+.swTile:nth-child(3) i {
+  background: #f8e9ff;
+  color: #a538c7;
+}
+.swTile:nth-child(4) i {
+  background: #fff0d9;
+  color: #be6518;
+}
+.swTile strong {
+  display: block;
+  font-size: clamp(25px, 2.3vw, 36px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  margin: 7px 0 3px;
+}
+.swTile small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.swMiddle {
+  grid-template-columns: minmax(0, 1.95fr) minmax(316px, 1fr);
+  margin-bottom: 16px;
+}
+.swDash h2 {
+  font-size: 18px;
+  letter-spacing: -0.036em;
+}
+.swPlot.swCard {
+  background: linear-gradient(white 35%, #f7f6ff 76%, #eeecff);
+  display: flex;
+  flex-direction: column;
+}
+.swLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #656b80;
+  margin: 10px 0 18px;
+}
+.swLegend span:before,
+.swHealth span:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #755ce9;
+  margin-right: 7px;
+}
+.swLegend span + span:before {
+  background: #94a6c6;
+}
+.swTrend {
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+  margin: 10px 14px 30px 58px;
+}
+.swTrend svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.swAxis,
+.swDates {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  color: #646a82;
+  font-size: 11px;
+}
+.swAxis {
+  inset: calc(5% - 7px) auto calc(5% - 7px) -63px;
+  flex-direction: column;
+}
+.swDates {
+  top: calc(100% + 9px);
+  left: -14px;
+  right: -14px;
+}
+.swTooltip {
+  background: #262337;
+  position: absolute;
+  color: white;
+  padding: 5px 9px;
+  border-radius: 8px;
+  transform: translate(-50%, -125%);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+}
+.swTrend input[type="range"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: crosshair;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+.swTrend:focus-within {
+  outline: 2px solid #7564cf;
+}
+.swEmpty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  color: #626888;
+  gap: 9px;
+  min-height: 175px;
+}
+.swStack {
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+.swDash .swInsight {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 20px;
+  padding: 21px;
+  color: white;
+  background:
+    radial-gradient(ellipse at 102% -10%, #63eafa, transparent 56%),
+    radial-gradient(ellipse at 6% 2%, #ab6add, transparent 68%),
+    linear-gradient(140deg, #7654dd, #4039b9 65%, #252074);
+}
+.swInsight:before {
+  content: "";
+  position: absolute;
+  right: -38px;
+  bottom: -55px;
+  width: 180px;
+  height: 135px;
+  background: repeating-radial-gradient(
+    ellipse at center,
+    transparent 0 4px,
+    #ffffff42 5px,
+    transparent 6px 8px
+  );
+  transform: rotate(-35deg);
+}
+.swInsight strong {
+  display: block;
+  max-width: 78%;
+  font-size: 22px;
+  line-height: 1.18;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+  margin-top: 15px;
+}
+.swInsight > svg {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  padding: 7px;
+  width: 35px;
+  height: 35px;
+  border: 1px solid #ffffff65;
+  border-radius: 50%;
+  background: #ffffff25;
+}
+.swHealth {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px;
+  margin-top: 12px;
+}
+.swHealth > div + div {
+  flex: 1;
+}
+.swHealth .row {
+  font-size: 12px;
+  margin: 9px 0;
+  gap: 4px;
+}
+.swHealth .row:nth-child(2) span:before {
+  background: #20bec6;
+}
+.swHealth .row:last-child span:before {
+  background: #ff995f;
+}
+.swRing {
+  position: relative;
+  display: grid;
+  place-content: center;
+  width: 40%;
+  max-width: 130px;
+  aspect-ratio: 1;
+  text-align: center;
+  border-radius: 50%;
+  isolation: isolate;
+}
+.swRing:before {
+  content: "";
+  position: absolute;
+  inset: 11%;
+  border-radius: 50%;
+  background: white;
+  z-index: -1;
+}
+.swRing strong {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+}
+.swRing small {
+  font-size: 11px;
+}
+.swWatch.swCard {
+  padding-block: 14px;
+}
+.swWatch > button {
+  border-radius: 0;
+  background: none;
+  color: var(--deep);
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  grid-template-columns: 34px 1.35fr 1fr 0.8fr 0.8fr 16px;
+  font-weight: 500;
+  font-size: 13px;
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+  text-align: left;
+  width: 100%;
+}
+.swWatch > button:hover,
+.swQuick button:hover {
+  background: #f7f7fe;
+}
+.swWatch > button svg:first-child {
+  border-radius: 10px;
+  background: #eeeefd;
+  color: #6852d6;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+}
+.swWatch > button em {
+  font-weight: 600;
+  font-size: 12px;
+  font-style: normal;
+  border-radius: 25px;
+  background: #fff0df;
+  color: #984908;
+  justify-self: start;
+  padding: 5px 10px;
+}
+.swWatch small {
+  display: block;
+}
+.swWatch > .row {
+  margin-bottom: 10px;
+}
+.swQuick {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  margin: 16px 0;
+}
+.swQuick button {
+  background: white;
+  border: 1px solid var(--rule);
+  color: var(--deep);
+  font-size: 14px;
+  border-radius: 15px;
+  justify-content: flex-start;
+  padding: 16px;
+}
+.swQuick button svg:last-child {
+  margin-left: auto;
+}
+.swWork .swShift {
+  margin-top: 22px;
+}
+@media (max-width: 1210px) {
+  .swStats,
+  .swMiddle,
+  .swStack {
+    gap: 10px;
+  }
+  .swStats .swTile {
+    padding: 14px;
+  }
+  .swTile > span {
+    gap: 6px;
+  }
+  .swTrend {
+    margin-left: 52px;
+  }
+}
+@media (max-width: 850px) {
+  .swMiddle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .swStack {
+    grid-template-columns: 1fr 1.3fr;
+    grid-template-rows: auto;
+  }
+  .swStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .swHeading > .row {
+    justify-content: flex-start;
+  }
+  .swWatch > button {
+    grid-template-columns: 34px 1fr auto;
+    gap: 5px 9px;
+  }
+  .swWatch > button svg:first-child {
+    grid-row: span 2;
+  }
+  .swWatch > button svg:last-child {
+    display: none;
+  }
+  .swWatch > button span:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+    color: #676984;
+  }
+  .swWatch > button span:nth-child(4) {
+    grid-column: 3;
+    grid-row: 2;
+    text-align: right;
+  }
+  .swWatch > button em {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .swStack {
+    grid-template-columns: 1fr;
+  }
+  .swStats .swTile,
+  .swCard {
+    padding: 13px;
+  }
+  .swStats .swTile span {
+    font-size: 12px;
+  }
+  .swStats .swTile i {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+  .swStats .swTile small {
+    font-size: 11px;
+  }
+  .swDash h2 {
+    font-size: 16px;
+  }
+  .swDates span:nth-child(even):not(:last-child) {
+    display: none;
+  }
+  .swDates {
+    font-size: 10px;
+  }
+  .swTrend {
+    min-height: 150px;
+    margin-left: 48px;
+  }
+  .swAxis {
+    left: -48px;
+    font-size: 10px;
+  }
+  .swDash .swTooltip {
+    font-size: 10px;
+    padding: 4px 5px;
+  }
+  .swHealth {
+    gap: 22px;
+  }
+  .swWatch .link {
+    font-size: 12px;
+  }
+  .swStats {
+    margin-top: 14px;
+  }
+  .swHeading .row :is(button, select) {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .swQuick {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .swQuick button {
+    font-size: 12px;
+    padding: 11px;
+  }
+  .swQuick button svg:last-child {
+    display: none;
+  }
+  .swRing {
+    max-width: 108px;
+  }
+}
+.swDash .swHeading {
+  background:
+    linear-gradient(90deg, #0c1220ed, #111528a6 33%, #11152808 72%),
+    url("/distribution.webp") center 53% / cover;
+  padding: clamp(20px, 2vw, 34px) 3%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.swHeading .swOverline {
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f1f3ff;
+}
+.swDash .swHeading h1 {
+  font-size: clamp(32px, 3.5vw, 54px);
+  letter-spacing: -0.055em;
+  color: white;
+  line-height: 1.1;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.swHeading h1 span {
+  color: #ffbb54;
+}
+.swWork .swHeading.swWelcome small {
+  margin: 8px 0 0;
+  color: #fff;
+}
+.swHeading small:before {
+  background: #6aefbb;
+}
+.swHeading .row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.swHeading .row :is(select, button) {
+  border-radius: 24px;
+}
+.swHeading .row button.swDark {
+  background: #171928bb;
+  border: 1px solid #ffffff80;
+  backdrop-filter: blur(10px);
+}
+.swHeading .row button:hover {
+  background: #e5e0ff;
+  color: #221851;
+}
+@media (max-width: 680px) {
+  .swDash .swHeading {
+    background-position: 78% center;
+    padding: 20px 12px;
+    background-image:
+      linear-gradient(90deg, #0b1021ed, #101225a6 48%, #14162b27),
+      url("/distribution.webp");
+  }
+  .swDash .swHeading .row {
+    gap: 5px;
+    justify-content: flex-start;
+  }
+  .swDash .swHeading .row :is(button, select) {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .swHeading > div:first-child {
+    padding-left: 4px;
+  }
+}

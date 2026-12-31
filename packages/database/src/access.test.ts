@@ -13,6 +13,8 @@ alter table auth.users add column last_sign_in_at timestamptz default now(); ins
     for (const f of [
       "migrations/001_foundation.sql",
       "migrations/002_access.sql",
+      "migrations/003_network.sql",
+      "migrations/020_profiles.sql",
       "seed.sql",
     ])
       await db.exec(readFileSync(f, "utf8"));
@@ -72,7 +74,43 @@ insert into bia.locations(organization_id,region_id,name,kind) values('${a}','${
     });
     expect((await call(b, "workspace", org)).locations).toHaveLength(2);
     expect((await call(a, "workspace", org)).history.length).toBeGreaterThan(3);
-    await call(b, "profile", { name: "Taylor" });
+    const profile = {
+      ...org,
+      name: "Taylor",
+      phone: "+12025550123",
+      jobTitle: "Supervisor",
+      department: "Operations",
+      availability: "48",
+    };
+    await call(b, "profile", profile);
+    expect(await call(b, "overview")).toMatchObject({ phone: profile.phone });
+    expect(await call(b, "workspace", org)).toMatchObject({
+      jobTitle: profile.jobTitle,
+      awayUntil: expect.any(String),
+      locations: expect.arrayContaining([
+        expect.objectContaining({ status: "operating" }),
+      ]),
+    });
+    const directory = (await call(a, "workspace", org)).members!;
+    expect(directory).toContainEqual(
+      expect.objectContaining({
+        id: b,
+        department: "Operations",
+        awayUntil: expect.any(String),
+      }),
+    );
+    expect(JSON.stringify(directory)).not.toContain(profile.phone);
+    await expect(call(c, "profile", profile)).rejects.toThrow();
+    await expect(
+      call(b, "profile", { ...profile, phone: "abc" }),
+    ).rejects.toThrow();
+    await call(b, "profile", {
+      ...profile,
+      availability: "available",
+      phone: "",
+    });
+    expect(await call(b, "workspace", org)).toMatchObject({ awayUntil: null });
+    expect(await call(b, "overview")).toMatchObject({ phone: null });
     await call(c, "create", { name: "Third" });
   } finally {
     await db.close();

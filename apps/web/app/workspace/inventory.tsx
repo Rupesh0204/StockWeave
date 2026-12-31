@@ -68,6 +68,7 @@ type Entry = {
   destination: string;
 };
 type Props = {
+  initialSite?: string;
   org: string;
   sites: Site[];
   request: (action: string, payload: object) => Promise<unknown>;
@@ -83,7 +84,10 @@ const labels: Record<string, string> = {
   dispatch: "Shipment dispatched",
   transferIncoming: "Shipment in transit",
   transferReceipt: "Shipment received",
-  opening: "Opening stock",sale:"Sale",cancel:"Sale reversal",return:"Customer return",
+  opening: "Opening stock",
+  sale: "Sale",
+  cancel: "Sale reversal",
+  return: "Customer return",
   receipt: "Receive stock",
   inspect: "Receive into quarantine",
   incoming: "Record inbound shipment",
@@ -298,9 +302,17 @@ function Movement({
     </section>
   );
 }
-export default function Inventory({ org, sites, request, back }: Props) {
+export default function Inventory({
+  initialSite = "",
+  org,
+  sites,
+  request,
+  back,
+}: Props) {
   const owned = sites.filter((s) => s.kind !== "retailer");
-  const [site, setSite] = useState(owned[0]?.id || "");
+  const [site, setSite] = useState(
+    owned.find((l) => l.id === initialSite)?.id || owned[0]?.id || "",
+  );
   const [stock, setStock] = useState<Snapshot>();
   const [log, setLog] = useState<Entry[]>([]);
   const [tab, switchTab] = useState<(typeof tabs)[number]>("Balances");

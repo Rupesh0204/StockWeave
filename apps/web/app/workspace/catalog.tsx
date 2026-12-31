@@ -13,6 +13,7 @@ import ProductImage, { uploadImage, removeImage } from "./product-image";
 import "./catalog.css";
 
 type Props = {
+  initialSearch?: string;
   org: string;
   back: () => void;
   request: (
@@ -209,11 +210,16 @@ function Editor({
   );
 }
 
-export default function Catalog({ org, request, back }: Props) {
+export default function Catalog({
+  initialSearch = "",
+  org,
+  request,
+  back,
+}: Props) {
   const [catalog, set] = useState<CatalogData>();
   const [page, go] = useState(0),
-    [term, find] = useState(""),
-    [search, query] = useState(""),
+    [term, find] = useState(initialSearch),
+    [search, query] = useState(initialSearch),
     [categoryId, filter] = useState(""),
     [status, select] = useState("all");
   const [mode, show] = useState<Mode>("Products"),

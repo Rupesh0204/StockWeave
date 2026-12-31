@@ -26,7 +26,7 @@ export const networkActions = {
       ]),
       address: z.string().trim().max(350),
       capacity: z.number().int().min(0).max(2147483647).nullable(),
-      status: z.enum(["operating", "paused", "closed"]),
+      status: z.enum(["operating", "paused", "maintenance", "closed"]),
       timezone,
       latitude: z.number().min(-90).max(90).nullable(),
       longitude: z.number().min(-180).max(180).nullable(),

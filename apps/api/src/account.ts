@@ -182,7 +182,28 @@ const actions = {
         from <= to && Date.parse(to) - Date.parse(from) <= 365 * 86400000,
     ),
   overview: z.strictObject({}),
-  profile: z.strictObject({ name }),
+  profile: z
+    .strictObject({
+      name,
+      phone: z
+        .string()
+        .trim()
+        .max(32)
+        .transform((v) => v.replace(/[ ()-]/g, ""))
+        .pipe(z.string().regex(/^(?:\+[1-9]\d{7,14})?$/))
+        .optional(),
+      organizationId: z.uuid().optional(),
+      jobTitle: z.string().trim().max(80).optional(),
+      department: z.string().trim().max(80).optional(),
+      availability: z.enum(["available", "keep", "24", "48"]).optional(),
+    })
+    .refine(
+      (v) =>
+        !!v.organizationId ||
+        (v.jobTitle === undefined &&
+          v.department === undefined &&
+          v.availability === undefined),
+    ),
   create: z.strictObject({ name }),
   accept: z.strictObject({ invitationId: z.uuid() }),
   workspace: z.strictObject(org),

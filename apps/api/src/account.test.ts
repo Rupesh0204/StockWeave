@@ -58,7 +58,27 @@ test("account requests use only the verified actor and reject forged fields", as
     expect((await post("assistant", { ...assistant, actor: id })).status).toBe(
       422,
     );
+    expect(
+      (await post("profile", { name: "Taylor", phone: "123" })).status,
+    ).toBe(422);
+    expect(
+      (
+        await post("profile", {
+          name: "Taylor",
+          organizationId: id,
+          availability: "99",
+        })
+      ).status,
+    ).toBe(422);
     expect(account).not.toHaveBeenCalled();
+    expect(
+      (await post("profile", { name: "Taylor", phone: "+1 (202) 555-0123" }))
+        .ok,
+    ).toBe(true);
+    expect(account).toHaveBeenCalledWith(id, "profile", {
+      name: "Taylor",
+      phone: "+12025550123",
+    });
     account.mockRejectedValueOnce({ code: "42501" });
     expect((await post("assistant", assistant)).status).toBe(403);
     expect(account).toHaveBeenCalledWith(id, "forecastDemo", {

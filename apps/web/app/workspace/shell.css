@@ -1,0 +1,580 @@
+.swShell {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 0;
+  min-height: 100dvh;
+  --rail: #12131b;
+  background: linear-gradient(166deg, #fafbff 12%, #f2f4ff 59%, #e8e6fb);
+  background-attachment: fixed;
+  padding: 10px 10px 0 10px;
+}
+.swShell:before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 6px;
+  background: linear-gradient(90deg, #c8bff9, #66dce2, #7152eb);
+  z-index: 1002;
+}
+.swShell.swFold {
+  grid-template-columns: 78px minmax(0, 1fr);
+}
+.swRail {
+  position: sticky;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 20px);
+  padding: 20px 13px 12px;
+  overflow: auto;
+  background: linear-gradient(158deg, #101115 20%, #191a30 63%, #332963);
+  color: white;
+  border-radius: 23px;
+  scrollbar-width: thin;
+  scrollbar-color: #484861 transparent;
+}
+.swLogo,
+.swOrg,
+.swBar,
+.swBar button,
+.swRail button,
+.swPerson,
+.swWelcome,
+.swWork footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.swLogo {
+  letter-spacing: -0.9px;
+  font-weight: 700;
+  font-size: 22px;
+  padding: 0 8px;
+}
+.swRail button,
+.swBar button,
+.swPanel button {
+  border-radius: 11px;
+  min-height: 40px;
+  padding: 9px 11px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+.swRail button {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  color: #ccd0e1;
+  gap: 13px;
+  margin: 1px 0;
+}
+.swShell svg {
+  flex: none;
+}
+.swRail button[aria-current="page"],
+.swRail button:hover {
+  background: #ffffff19;
+  color: white;
+  filter: none;
+}
+.swRail button[aria-current="page"] svg,
+.swRail .swAsk svg {
+  color: #a5efef;
+}
+.swRail button b {
+  margin-left: auto;
+  font-size: 11px;
+  background: #ccc2ff;
+  color: #221d52;
+  padding: 0 5px;
+  border-radius: 5px;
+}
+.swOrg {
+  background: #ffffff0e;
+  border: 1px solid #ffffff26;
+  border-radius: 11px;
+  font-size: 13px;
+  padding: 0 10px;
+  margin: 20px 0 5px;
+  position: relative;
+}
+.swOrg select {
+  background: none;
+  border: none;
+  min-height: 43px;
+  padding: 0 20px 0 0;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  margin: 0;
+  min-width: 0;
+  text-overflow: ellipsis;
+  appearance: none;
+}
+.swOrg option {
+  color: var(--deep);
+  background: white;
+}
+.swOrg svg:last-child {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+.swRail nav {
+  min-height: 120px;
+  overflow: auto;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: #484861 transparent;
+}
+.swGroup {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  margin: 18px 11px 6px;
+  color: #a7a8c1;
+}
+.swRail .swAsk {
+  margin-top: 10px;
+  background: #aeabff21;
+  color: white;
+}
+.swFold > .swRail :is(.swLogo span, .swGroup, .swOrg, button span, button b) {
+  display: none;
+}
+.swFold > .swRail nav {
+  margin-top: 22px;
+}
+.swFold > .swRail button {
+  justify-content: center;
+}
+.swFrame {
+  min-width: 0;
+}
+.swBar {
+  position: sticky;
+  top: 0;
+  padding: 12px 3%;
+  min-height: 68px;
+  margin-top: -4px;
+  border-bottom: 1px solid var(--rule);
+  background: #fafbfff0;
+  backdrop-filter: blur(18px);
+  z-index: 1001;
+}
+.swBar .swCrumb {
+  color: #646a82;
+  padding: 0;
+}
+.swBar .swCrumb strong {
+  color: var(--deep);
+}
+.swBar .swSearch {
+  border: 1px solid var(--rule);
+  background: white;
+  color: #646a82;
+  justify-content: flex-start;
+  margin-left: auto;
+  width: clamp(272px, 29vw, 450px);
+  border-radius: 32px;
+}
+.swSearch kbd {
+  font:
+    11px "Segoe UI",
+    sans-serif;
+  padding: 2px 5px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  margin-left: auto;
+}
+.swBar .swIcon,
+.swPanel .swIcon {
+  width: 40px;
+  flex: none;
+  position: relative;
+  justify-content: center;
+  background: white;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+}
+.swBar .swMobile {
+  display: none;
+}
+.swIcon i {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  background: #fa7356;
+  width: 8px;
+  height: 8px;
+  border: 1px solid white;
+  border-radius: 50%;
+}
+.swBar .swUser {
+  padding: 0 0 0 5px;
+  text-align: left;
+  font-weight: 600;
+}
+.swAvatar {
+  background: #e4dfff;
+  color: #372b7e;
+  border-radius: 50%;
+  width: 39px;
+  height: 39px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-weight: 650;
+  font-size: 14px;
+}
+.swUser > span + span {
+  max-width: 136px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.swUser small,
+.swPerson small {
+  font-size: 12px;
+  color: #686c80;
+  display: block;
+  text-transform: capitalize;
+  font-weight: 400;
+}
+.swPerson small {
+  text-transform: none;
+}
+.swPending {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  height: 3px;
+}
+.swPending:after {
+  content: "";
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #705cf5,
+    #37cfda,
+    transparent
+  );
+  animation: swProgress 1.1s infinite;
+}
+@keyframes swProgress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+.swLoading {
+  display: grid;
+  gap: 16px;
+  padding: 16px 0;
+}
+.swLoading div {
+  background: linear-gradient(110deg, #e6e9f5 33%, #fafbff 50%, #e6e9f5 67%);
+  background-size: 250% 100%;
+  animation: swShine 1.2s infinite;
+  border-radius: 20px;
+  height: 116px;
+}
+.swLoading div:nth-child(3) {
+  height: 240px;
+}
+@keyframes swShine {
+  from {
+    background-position: 120%;
+  }
+  to {
+    background-position: -50%;
+  }
+}
+.swPanel {
+  max-width: calc(100vw - 24px);
+  max-height: 85dvh;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  margin: auto;
+  width: 520px;
+  color: var(--deep);
+  box-shadow: 0 18px 70px #10132c33;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.swPanel::backdrop {
+  background: #11142a66;
+  backdrop-filter: blur(5px);
+}
+.swPanelBody {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.swPanel h2 {
+  font-weight: 650;
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+.swPanel input,
+.swPanel p,
+.swPerson {
+  margin: 16px 0;
+}
+.swPanel .swResult {
+  justify-content: flex-start;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  min-height: 46px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.swPanel .swResult:hover {
+  background: #f4f4fd;
+}
+.swResult small {
+  display: block;
+  color: #646a82;
+  margin-left: auto;
+}
+.swDrawer {
+  width: 290px;
+  border: 0;
+  margin: 8px;
+  max-height: calc(100dvh - 16px);
+  background: transparent;
+}
+.swDrawer .swRail {
+  position: relative;
+  top: 0;
+  height: calc(100dvh - 16px);
+}
+.swRail .swDismiss {
+  position: absolute;
+  top: 16px;
+  right: 8px;
+  width: 38px;
+}
+.swWork.workspace {
+  padding: 24px 3% 100px;
+  max-width: 1580px;
+  min-width: 0;
+  scroll-padding-top: 80px;
+}
+.swWork :is(button, select, input, label, textarea) {
+  min-width: 0;
+}
+.swWork :is(section, form, fieldset, .columns > div) {
+  min-width: 0;
+}
+.swWork :is(section, .notice) {
+  border-radius: 20px;
+  box-shadow: 0 4px 15px #36307a04;
+}
+.swWork h1 {
+  font-size: clamp(28px, 2.38vw, 40px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.16;
+}
+.swWork .link,
+.swWork a {
+  color: var(--lagoon);
+}
+.swWork .networkSummary div:first-child {
+  background: linear-gradient(130deg, #22233a, #373067);
+  color: #e1deff;
+}
+.swWork :is(.sourceSwitch, .network nav, .impact) button[aria-pressed="false"] {
+  background: #eeedff;
+  color: #453a97;
+}
+.swWork .network nav button[aria-pressed="true"] {
+  background: var(--deep);
+}
+.swWork .network nav button:hover {
+  background: #eceafa;
+}
+.swWork footer {
+  justify-content: space-between;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.swWelcome {
+  background:
+    linear-gradient(90deg, #101321e6, #10132135),
+    url("/distribution.webp") center 54% / cover;
+  color: white;
+  gap: 18px;
+  border-radius: 24px;
+  padding: 46px 4%;
+  flex-wrap: wrap;
+  align-content: center;
+}
+.swWelcome .swAvatar {
+  width: 65px;
+  height: 65px;
+  font-size: 21px;
+  background: #ffbe62;
+  color: #2a200d;
+}
+.swWelcome h1 {
+  margin-bottom: 7px;
+}
+.swWork .swWelcome small {
+  color: #e8ecff;
+  margin-bottom: 12px;
+  display: block;
+}
+.swAccount .line small {
+  display: block;
+}
+.swAccount .line .swAvatar {
+  margin-right: 10px;
+}
+.swAccount [id^="person-"] {
+  scroll-margin-top: 90px;
+}
+.swAccount [id^="person-"]:target {
+  background: #eeeafe;
+}
+.swOnboard {
+  min-height: 100dvh;
+}
+.swWork .columns {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+@media (max-width: 1180px) {
+  .swBar .swUser > span + span,
+  .swBar .swUser svg,
+  .swBar .swCrumb span,
+  .swBar .swCrumb svg {
+    display: none;
+  }
+  .swShell:not(.swFold) {
+    grid-template-columns: 206px minmax(0, 1fr);
+  }
+  .swRail button {
+    font-size: 12px;
+    gap: 9px;
+  }
+  .swLogo {
+    font-size: 20px;
+  }
+}
+@media (max-width: 1020px) {
+  .swShell,
+  .swShell.swFold,
+  .swShell:not(.swFold) {
+    display: block;
+    padding: 0;
+  }
+  .swShell > .swRail,
+  .swBar .swDesktop {
+    display: none;
+  }
+  .swBar .swMobile {
+    display: flex;
+  }
+  .swBar {
+    padding: 12px 16px;
+    margin: 0;
+  }
+  .swWork .columns {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 720px) {
+  .swBar {
+    gap: 7px;
+    padding: 10px 12px;
+    min-height: 60px;
+  }
+  .swBar .swSearch {
+    width: 40px;
+    flex: none;
+    justify-content: center;
+  }
+  .swSearch span,
+  .swSearch kbd {
+    display: none;
+  }
+  .swWork.workspace {
+    padding: 16px 12px 88px;
+  }
+  .swBar .swCrumb {
+    min-width: 0;
+    text-align: left;
+  }
+  .swCrumb strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .swBar .swUser {
+    padding: 0;
+  }
+  .swBar .swIcon {
+    width: 37px;
+    min-height: 37px;
+  }
+  .swBar .swSearch {
+    width: 37px;
+    min-height: 37px;
+  }
+  .swAvatar {
+    width: 36px;
+    height: 36px;
+    font-size: 12px;
+  }
+  .swWork .swWelcome {
+    padding: 30px 20px;
+  }
+  .swWork :is(input, select) {
+    font-size: 16px;
+  }
+  .swWork .swAccount section {
+    padding: 15px;
+  }
+  .swWelcome h1 {
+    font-size: 25px;
+  }
+}
+@media (max-width: 380px) {
+  .swBar {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .swBar .swCrumb {
+    font-size: 12px;
+  }
+}
+@media print {
+  .swRail,
+  .swBar,
+  .swBubble,
+  .swWork footer {
+    display: none !important;
+  }
+  .swShell {
+    display: block;
+    padding: 0;
+    background: white;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swPending:after,
+  .swLoading div {
+    animation: none;
+  }
+}

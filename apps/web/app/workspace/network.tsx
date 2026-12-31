@@ -1,3 +1,4 @@
+import { Status } from "./profile";
 import { useState, useEffect, type FormEvent } from "react";
 type Region = { id: string; name: string };
 type Site = Region & {
@@ -332,7 +333,7 @@ export default function Network({ org, request, refresh, team }: Props) {
                       : l.capacity.toLocaleString()}
                     <small>Capacity in units</small>
                   </div>
-                  <span className={"badge " + l.status}>{l.status}</span>
+                  <Status value={l.status} />
                   <button
                     className="link"
                     onClick={() => edit(l)}
@@ -446,6 +447,7 @@ export default function Network({ org, request, refresh, team }: Props) {
               <select name="status" defaultValue={editor?.status}>
                 <option value="operating">Operating</option>
                 <option value="paused">Paused</option>
+                <option value="maintenance">Under maintenance</option>
                 <option value="closed">Closed</option>
               </select>
             </label>

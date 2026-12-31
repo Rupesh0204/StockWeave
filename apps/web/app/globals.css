@@ -1,11 +1,11 @@
 @import "tailwindcss";
 :root {
-  --lagoon: #00766b;
-  --deep: #103740;
-  --paper: #f7f5ef;
-  --surface: #fffefa;
-  --rule: #dce2da;
-  --display: Georgia, "Times New Roman", serif;
+  --lagoon: #5343c1;
+  --deep: #191c2c;
+  --paper: #f6f7fc;
+  --surface: #fff;
+  --rule: #e4e6ef;
+  --display: "Segoe UI", Arial, sans-serif;
 }
 @theme inline {
   --color-background: var(--paper);
@@ -15,7 +15,7 @@
   --color-border: var(--rule);
 }
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Segoe UI", Arial, sans-serif;
   color: var(--deep);
   background: var(--paper);
 }
@@ -106,7 +106,7 @@ label select {
   width: 100%;
 }
 :focus-visible {
-  outline: 3px solid #2aa895;
+  outline: 3px solid #8367e9;
   outline-offset: 2px;
 }
 button,
@@ -158,7 +158,7 @@ button:disabled {
 .workspace a,
 .link {
   font-size: 14px;
-  color: #00675e;
+  color: var(--lagoon);
   font-weight: 600;
 }
 .link {
@@ -182,49 +182,114 @@ button:disabled {
   margin: 0;
 }
 .visual {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
+  align-items: flex-start;
   background:
-    radial-gradient(ellipse at 90% 60%, #11635d, transparent 72%), var(--deep);
+    linear-gradient(90deg, #0d1423c4, #17182315),
+    linear-gradient(#0b102265, transparent 65%, #10142f55),
+    url("/distribution.webp") center/cover;
   color: white;
-  border-radius: 24px;
-  overflow: hidden;
-  padding: 8% 0;
-}
-.visual h2,
-.visual .eyebrow,
-.visual p {
-  margin-inline: 11%;
+  border-radius: 30px;
+  padding: clamp(100px, 20vh, 230px) 7% 7%;
+  isolation: isolate;
 }
 .visual h2 {
-  font-size: clamp(52px, 5.6vw, 106px);
-  letter-spacing: -0.06em;
+  font-size: clamp(52px, 5.7vw, 106px);
+  font-weight: 500;
+  letter-spacing: -0.065em;
   line-height: 1.02;
-  font-weight: 550;
 }
 .visual em {
-  font-family: var(--display);
-  color: #bdffcc;
-  font-weight: 400;
+  color: #ffb847;
+  font-style: normal;
 }
 .eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: #c3fdde;
   font-size: 11px;
-  margin-bottom: 24px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 650;
+  margin-bottom: 20px;
 }
-.visual svg {
-  width: 100%;
-  margin: -2% 0;
-  max-height: 43vh;
+.eyebrow:before {
+  content: "";
+  background: #89f5ca;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 10px;
 }
-.visual p {
-  max-width: 370px;
-  color: #daeeea;
-  font-size: 17px;
-  margin-block: 0;
+.entry .visual p {
+  border-radius: 22px;
+  backdrop-filter: blur(15px);
+  border: 1px solid #ffffff40;
+  background: #17182459;
+  color: white;
+  margin: 26px 0 0;
+  padding: 20px 24px;
+  max-width: 400px;
+}
+.vistaNotch {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: -1px;
+  background: white;
+  border-radius: 0 0 27px 27px;
+  padding: 10px 22px 14px;
+}
+.vistaNotch:before,
+.vistaNotch:after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 25px;
+  height: 25px;
+}
+.vistaNotch:before {
+  right: calc(100% - 1px);
+  background: radial-gradient(
+    circle at bottom left,
+    transparent 24px,
+    white 25px
+  );
+}
+.vistaNotch:after {
+  left: calc(100% - 1px);
+  background: radial-gradient(
+    circle at bottom right,
+    transparent 24px,
+    white 25px
+  );
+}
+.entry .vistaNotch .brand {
+  font-size: 19px;
+}
+.entry .vistaNotch img {
+  width: 32px;
+  height: 32px;
+}
+.entry h1 {
+  font-weight: 600;
+}
+.entryPanel > small {
+  padding-right: 52px;
+}
+.entry form > button:not(.link, .google) {
+  background: var(--deep);
+  border-radius: 14px;
+}
+@media (min-width: 801px) {
+  .entry {
+    background: #fff;
+    grid-template-columns: 0.88fr 1.12fr;
+  }
+  .entryPanel > .brand {
+    visibility: hidden;
+  }
 }
 .workspace {
   max-width: 1120px;

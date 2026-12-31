@@ -1,45 +1,74 @@
 "use client";
-import Tasks, { type TaskLink } from "./tasks";
-import Reports from "./reports";
-import Integrations from "./integrations";
-import Scenarios from "./scenarios";
-import Assistant from "./assistant";
-import Impact from "./impact";
-import Signals from "./signals";
-import Forecast from "./forecast";
-import Quality from "./quality";
-import Transfers, { type Draft } from "./transfers";
-import Supply from "./supply";
-import Alerts from "./alerts";
-import Analytics from "./analytics";
-import Simulator from "./simulator";
-import Pos from "./pos";
-import Inventory from "./inventory";
-import Catalog from "./catalog";
+import { type TaskLink } from "./tasks";
+
+import {
+  Availability,
+  Status,
+  ProfileFields,
+  type WorkDetails,
+} from "./profile";
+import Shell from "./shell";
+import Dashboard from "./dashboard";
+import { modules, initials, type Page, type Navigate } from "./navigation";
+import { Help } from "./help";
+import dynamic from "next/dynamic";
+
+import { type Draft } from "./transfers";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { browser } from "../../lib/browser";
-import Network from "./network";
+
 import "./network.css";
 import Brand from "../brand";
+function Loading() {
+  return (
+    <div role="status" className="swLoading">
+      <b>Loading workspace…</b>
+      <div />
+      <div />
+      <div />
+    </div>
+  );
+}
+const Tasks = dynamic(() => import("./tasks"), { loading: Loading });
+const Reports = dynamic(() => import("./reports"), { loading: Loading });
+const Integrations = dynamic(() => import("./integrations"), {
+  loading: Loading,
+});
+const Scenarios = dynamic(() => import("./scenarios"), { loading: Loading });
+const Impact = dynamic(() => import("./impact"), { loading: Loading });
+const Signals = dynamic(() => import("./signals"), { loading: Loading });
+const Forecast = dynamic(() => import("./forecast"), { loading: Loading });
+const Quality = dynamic(() => import("./quality"), { loading: Loading });
+const Transfers = dynamic(() => import("./transfers"), { loading: Loading });
+const Supply = dynamic(() => import("./supply"), { loading: Loading });
+const Alerts = dynamic(() => import("./alerts"), { loading: Loading });
+const Analytics = dynamic(() => import("./analytics"), { loading: Loading });
+const Simulator = dynamic(() => import("./simulator"), { loading: Loading });
+const Pos = dynamic(() => import("./pos"), { loading: Loading });
+const Inventory = dynamic(() => import("./inventory"), { loading: Loading });
+const Catalog = dynamic(() => import("./catalog"), { loading: Loading });
+const Network = dynamic(() => import("./network"), { loading: Loading });
 type Named = { id: string; name: string };
-type Staff = Named & {
-  role: string;
-  active: boolean;
-  regionId?: string;
-  locationId?: string;
-};
+type Staff = Named &
+  WorkDetails & {
+    role: string;
+    active: boolean;
+    regionId?: string;
+    locationId?: string;
+  };
 type Entry = { action: string; display_name?: string; happened_at: string };
 type Overview = {
+  phone?: string | null;
   name: string;
   organizations: (Named & { role: string })[];
   invitations: (Named & { role: string })[];
   history: Entry[];
 };
-type Team = {
+type Team = WorkDetails & {
   role: string;
   regions?: Named[];
-  locations: (Named & { kind: string })[];
+  locations: (Named & { kind: string; status?: string; timezone?: string })[];
   members?: Staff[];
   pending?: { email: string; role: string; id: string; expires: string }[];
   history?: Entry[];
@@ -136,24 +165,14 @@ function Activity({ items }: { items: Entry[] }) {
 }
 export default function Workspace({ api }: { api: string }) {
   const [info, setInfo] = useState<Overview>();
-  const [tasks, showTasks] = useState<TaskLink>();
-  const [reports, showReports] = useState(false);
-  const [imports, showImports] = useState(false);
-  const [scenarios, showScenarios] = useState(false);
-  const [assistant, showAssistant] = useState(false);
-  const [impact, showImpact] = useState(false);
-  const [signals, showSignals] = useState(false);
-  const [forecast, showForecast] = useState(false);
-  const [quality, showQuality] = useState(false);
-  const [draft, openTransfers] = useState<Draft>();
-  const [supply, showSupply] = useState(false);
-  const [alerts, showAlerts] = useState(false);
-  const [analytics, showAnalytics] = useState(false);
-  const [sim, showSim] = useState(false);
-  const [pos, showPos] = useState(false);
-  const [inventory, showInventory] = useState(false);
-  const [catalog, showCatalog] = useState(false);
-  const [network, showNetwork] = useState(false);
+  const [page, setPage] = useState<Page>("home");
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState<Draft>({});
+  const [tasks, setTasks] = useState<TaskLink>({});
+  const [chat, toggleChat] = useState(false);
+  const [lastLogin, login] = useState("");
+  const [inFlight, count] = useState(0);
+  const [version, refresh] = useState(0);
   const [team, setTeam] = useState<Team>();
   const [org, select] = useState("");
   const [operator, identify] = useState("");
@@ -161,7 +180,7 @@ export default function Workspace({ api }: { api: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, tell] = useState("");
   const [revision, reload] = useState(0);
-  const request = useCallback(
+  const send = useCallback(
     async (action: string, data: object = {}, expectedUser?: string) => {
       const {
         data: { session },
@@ -372,6 +391,22 @@ export default function Workspace({ api }: { api: string }) {
     },
     [api],
   );
+  const request = useCallback(
+    async (action: string, data: object = {}, expectedUser?: string) => {
+      let shown = false;
+      const timer = setTimeout(() => {
+        shown = true;
+        count((n) => n + 1);
+      }, 350);
+      try {
+        return await send(action, data, expectedUser);
+      } finally {
+        clearTimeout(timer);
+        if (shown) count((n) => Math.max(0, n - 1));
+      }
+    },
+    [send],
+  );
   useEffect(() => {
     const auth = browser().auth;
     const {
@@ -380,6 +415,7 @@ export default function Workspace({ api }: { api: string }) {
       if (event === "SIGNED_OUT") location.replace("/login");
       if (session) {
         identify(session.user.id);
+        login(session.user.last_sign_in_at ?? "");
         setEmail(session.user.email || "");
       }
     });
@@ -396,6 +432,10 @@ export default function Workspace({ api }: { api: string }) {
         overview.organizations[0]?.id ||
         "";
       if (selected !== org) {
+        setTeam(undefined);
+        setPage("home");
+        setQuery("");
+        toggleChat(false);
         select(selected);
         return;
       }
@@ -407,7 +447,7 @@ export default function Workspace({ api }: { api: string }) {
     load().catch((e) => {
       if (active) {
         setTeam(undefined);
-        showAssistant(false);
+        toggleChat(false);
         tell(e.message);
       }
     });
@@ -420,11 +460,14 @@ export default function Workspace({ api }: { api: string }) {
     tell("");
     try {
       const result = await request(action, data);
-      form?.reset();
-      if (action === "create" || action === "accept")
+      if (action !== "profile") form?.reset();
+      if (action === "create" || action === "accept") {
+        setPage("home");
+        setQuery("");
         select(result.organizationId);
+      }
       setTeam(undefined);
-      showAssistant(false);
+      toggleChat(false);
       reload((v) => v + 1);
       tell(
         action === "invite"
@@ -453,14 +496,22 @@ export default function Workspace({ api }: { api: string }) {
     else location.replace("/login");
   }
   const current = info?.organizations.find((o) => o.id === org);
-  return (
-    <main className="workspace">
-      <header className="row">
-        <Brand />
-        <button className="link" onClick={logout}>
-          Sign out
-        </button>
-      </header>
+  const go: Navigate = (next, value = "") => {
+    tell("");
+    setPage(next);
+    setQuery(value);
+    setDraft({});
+    setTasks({});
+    window.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    if (page === "profile" && query)
+      document
+        .getElementById("person-" + query)
+        ?.scrollIntoView({ block: "center" });
+  }, [page, query, team]);
+  const banner = (
+    <>
       {notice && (
         <p className="notice" role="status">
           {notice}{" "}
@@ -475,723 +526,463 @@ export default function Workspace({ api }: { api: string }) {
           </button>
         </p>
       )}
-      {!info ? (
-        !notice && <p>Loading your workspace…</p>
-      ) : (
-        <fieldset disabled={busy}>
-          <div className="row">
-            <h1>{current?.name || "Your workspace"}</h1>
-            {info.organizations.length > 1 && (
-              <select
-                aria-label="Organization"
-                value={org}
-                onChange={(e) => {
-                  setTeam(undefined);
-                  showAssistant(false);
-                  showImpact(false);
-                  showSignals(false);
-                  showForecast(false);
-                  showQuality(false);
-                  openTransfers(undefined);
-                  showSupply(false);
-                  showReports(false);
-                  showImports(false);
-                  showScenarios(false);
-                  showTasks(undefined);
-                  showAlerts(false);
-                  showAnalytics(false);
-                  showSim(false);
-                  showPos(false);
-                  showInventory(false);
-                  showCatalog(false);
-                  showNetwork(false);
-                  select(e.target.value);
-                }}
-              >
-                {info.organizations.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-          {team && current && tasks ? (
-            <Tasks
-              key={org}
-              org={org}
-              request={request}
-              link={tasks}
-              back={() => showTasks(undefined)}
-            />
-          ) : team && current && reports ? (
-            <Reports
-              org={org}
-              key={org}
-              company={current.name}
-              sites={team.locations}
-              warehouse={team.role === "warehouse_manager"}
-              request={request}
-              back={() => showReports(false)}
-            />
-          ) : team && current && imports ? (
-            <Integrations
-              key={org}
-              org={org}
-              sites={team.locations}
-              request={request}
-              back={() => showImports(false)}
-            />
-          ) : team && current && scenarios ? (
-            <Scenarios
-              org={org}
-              key={org}
-              request={request}
-              back={() => showScenarios(false)}
-            />
-          ) : team && current && assistant ? (
-            <Assistant
-              key={org}
-              org={org}
-              request={request}
-              back={() => showAssistant(false)}
-            />
-          ) : team && current && impact ? (
-            <Impact
-              plan={
-                team.role === "analyst"
-                  ? undefined
-                  : (d) => {
-                      showImpact(false);
-                      openTransfers(d);
-                    }
-              }
-              key={org}
-              org={org}
-              request={request}
-              back={() => showImpact(false)}
-            />
-          ) : team && current && signals ? (
-            <Signals
-              key={org}
-              org={org}
-              request={request}
-              back={() => showSignals(false)}
-            />
-          ) : team && current && forecast ? (
-            <Forecast
-              key={org}
-              org={org}
-              request={request}
-              back={() => showForecast(false)}
-            />
-          ) : team && current && team.role !== "cashier" && quality ? (
-            <Quality
-              key={org}
-              org={org}
-              request={request}
-              back={() => showQuality(false)}
-            />
-          ) : team && current && draft ? (
-            <Transfers
-              key={org}
-              org={org}
-              request={request}
-              draft={draft}
-              back={() => openTransfers(undefined)}
-            />
-          ) : team && current && supply ? (
-            <Supply
-              plan={
-                team.role === "analyst"
-                  ? undefined
-                  : (d) => {
-                      showSupply(false);
-                      openTransfers(d);
-                    }
-              }
-              key={org}
-              org={org}
-              request={request}
-              back={() => showSupply(false)}
-            />
-          ) : team && current && team.role !== "cashier" && alerts ? (
-            <Alerts
-              key={org}
-              org={org}
-              request={request}
-              open
-              task={showTasks}
-              toggle={() => showAlerts(false)}
-            />
-          ) : team && current && analytics ? (
-            <Analytics
-              key={org}
-              org={org}
-              sites={team.locations}
-              request={request}
-              back={() => showAnalytics(false)}
-            />
-          ) : team && current && sim ? (
-            <Simulator key={org} back={() => showSim(false)} />
-          ) : team && current && pos ? (
-            <Pos
-              operator={operator}
-              key={org}
-              org={org}
-              sites={team.locations}
-              request={request}
-              back={() => showPos(false)}
-            />
-          ) : team && current && inventory ? (
-            <Inventory
-              key={org}
-              org={org}
-              sites={team.locations}
-              request={request}
-              back={() => showInventory(false)}
-            />
-          ) : team && current && catalog ? (
-            <Catalog
-              key={org}
-              org={org}
-              request={request}
-              back={() => {
-                showCatalog(false);
-                reload((v) => v + 1);
-              }}
-            />
-          ) : team?.members && current && network ? (
-            <Network
-              key={org}
-              org={org}
-              request={request}
-              refresh={() => reload((v) => v + 1)}
-              team={() => showNetwork(false)}
-            />
-          ) : (
+    </>
+  );
+  const account = info && (
+    <fieldset disabled={busy} className="swAccount">
+      <div className="swWelcome">
+        <span className="swAvatar">{initials(info.name || email)}</span>
+        <div>
+          <h1>{info.name || "Welcome to StockWeave"}</h1>
+          <span>
+            {current
+              ? current.name +
+                " · " +
+                human(team?.role ?? current.role) +
+                " · " +
+                (team?.locations.length ?? 0) +
+                (team?.locations.length === 1 ? " location" : " locations")
+              : email}
+          </span>
+          {team && (
+            <div>
+              <Availability person={team} />
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="columns">
+        <div>
+          {info.invitations.map((i) => (
+            <section key={i.id}>
+              <h2>{i.name}</h2>
+              <p>You’re invited as {human(i.role)}.</p>
+              <button onClick={() => act("accept", { invitationId: i.id })}>
+                Accept invitation
+              </button>
+            </section>
+          ))}
+          {!org && (
+            <section>
+              <h2>Join a team</h2>
+              <p>
+                Invitations sent to {email} appear here. Ask your administrator
+                to invite that address or start your own organization.
+              </p>
+            </section>
+          )}
+          {team && (
             <>
-              <nav className="modules" aria-label="Workspace tools">
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "analyst",
-                    "regional_manager",
-                    "branch_manager",
-                    "warehouse_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showReports(true);
-                        }}
-                      >
-                        Reports and exports →
-                      </button>
+              <section>
+                <h2>Location access</h2>
+                <p>Your role · {human(team.role)}</p>
+                {team.locations.map((l) => (
+                  <div className="swMember line" key={l.id}>
+                    <div>
+                      <strong>{l.name}</strong>
                       <small>
-                        Review business performance and download reports
+                        {[human(l.kind), l.timezone]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </small>
                     </div>
-                  )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "regional_manager",
-                    "branch_manager",
-                    "warehouse_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showImports(true);
-                        }}
-                      >
-                        External integrations →
-                      </button>
-                      <small>Preview and import sales and stock receipts</small>
-                    </div>
-                  )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "analyst",
-                    "regional_manager",
-                    "branch_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showScenarios(true);
-                        }}
-                      >
-                        What-if planning →
-                      </button>
-                      <small>
-                        Test demand changes, delivery delays and recovery plans
-                      </small>
-                    </div>
-                  )}
-                {team && current && team.role !== "cashier" && (
-                  <div className="row">
-                    <button
-                      onClick={() => {
-                        tell("");
-                        showTasks({});
-                      }}
-                    >
-                      Team tasks →
-                    </button>
-                    <small>
-                      Assign work, discuss blockers and review escalations
-                    </small>
+                    {l.status && <Status value={l.status} />}
                   </div>
-                )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "analyst",
-                    "regional_manager",
-                    "branch_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showAssistant(true);
-                        }}
-                      >
-                        Ask StockWeave →
-                      </button>
-                      <small>Ask about stock, demand and revenue risk</small>
-                    </div>
-                  )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "analyst",
-                    "regional_manager",
-                    "branch_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showImpact(true);
-                        }}
-                      >
-                        Business impact →
-                      </button>
-                      <small>
-                        Compare shortages, revenue at risk and stock needs
-                      </small>
-                    </div>
-                  )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "analyst",
-                    "regional_manager",
-                    "branch_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showSignals(true);
-                        }}
-                      >
-                        Demand signals →
-                      </button>
-                      <small>
-                        Spot sales spikes, slowdowns and regional patterns
-                      </small>
-                    </div>
-                  )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "analyst",
-                    "regional_manager",
-                    "branch_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showForecast(true);
-                        }}
-                      >
-                        Demand forecast →
-                      </button>
-                      <small>
-                        Estimate daily unit sales and compare forecast accuracy
-                      </small>
-                    </div>
-                  )}
-                {team && current && team.role !== "cashier" && (
-                  <div className="row">
-                    <button
-                      onClick={() => {
-                        tell("");
-                        showQuality(true);
-                      }}
+                ))}
+                {!team.locations.length && <p>No locations assigned yet.</p>}
+              </section>
+              {team.members && (
+                <>
+                  <section>
+                    <h2>Invite an employee</h2>
+                    <p>
+                      Invitations appear in the employee’s account for seven
+                      days. No email is sent.
+                    </p>
+                    <form
+                      onSubmit={submit("invite", {
+                        organizationId: org,
+                      })}
                     >
-                      Quality & recalls →
-                    </button>
-                    <small>
-                      Inspect batches, review defects and manage recalls
-                    </small>
-                  </div>
-                )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "regional_manager",
-                    "branch_manager",
-                    "warehouse_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          openTransfers({});
-                        }}
+                      <label>
+                        Work email
+                        <input name="email" required type="email" />
+                      </label>
+                      <RoleFields team={team} />
+                      <button>Create invitation</button>
+                    </form>
+                    {team.pending?.map((i) => (
+                      <div key={i.id} className="row line">
+                        <div>
+                          {i.email} · {human(i.role)}
+                          <small>
+                            Expires {new Date(i.expires).toLocaleDateString()}
+                          </small>
+                        </div>
+                        <Status value="pending" />
+                        <button
+                          className="link"
+                          onClick={() =>
+                            act("revoke", {
+                              organizationId: org,
+                              invitationId: i.id,
+                            })
+                          }
+                        >
+                          Revoke
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                  <section>
+                    <h2>Team members</h2>
+                    {team.members.map((m) => (
+                      <div
+                        id={"person-" + m.id}
+                        className={
+                          "line" + (query === m.id ? " swSelected" : "")
+                        }
+                        key={m.id}
                       >
-                        Transfers →
-                      </button>
-                      <small>
-                        Request stock, dispatch shipments and record deliveries
-                      </small>
-                    </div>
-                  )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "regional_manager",
-                    "branch_manager",
-                    "warehouse_manager",
-                    "analyst",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showSupply(true);
-                        }}
-                      >
-                        Supply map →
-                      </button>
-                      <small>
-                        Locate stock and compare replenishment routes
-                      </small>
-                    </div>
-                  )}
-                {team && current && team.role !== "cashier" && (
-                  <Alerts
-                    key={org}
-                    org={org}
-                    request={request}
-                    open={false}
-                    toggle={() => {
-                      tell("");
-                      showAlerts(true);
-                    }}
-                  />
-                )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "analyst",
-                    "branch_manager",
-                    "regional_manager",
-                  ].includes(team.role) && (
-                    <div className="row">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showAnalytics(true);
-                        }}
-                      >
-                        Business analytics →
-                      </button>
-                      <small>
-                        Compare outlets, sales, returns and closing stock
-                      </small>
-                    </div>
-                  )}
-                {team &&
-                  current &&
-                  [
-                    "owner",
-                    "admin",
-                    "regional_manager",
-                    "branch_manager",
-                    "cashier",
-                  ].includes(team.role) && (
-                    <div className="row mt-5">
-                      <button
-                        onClick={() => {
-                          tell("");
-                          showPos(true);
-                        }}
-                      >
-                        Point of sale →
-                      </button>
-                      <small>Checkout, labels, invoices and returns</small>
-                    </div>
-                  )}
-                {team && current && (
-                  <div className="row mt-5">
-                    <button
-                      onClick={() => {
-                        tell("");
-                        showInventory(true);
-                      }}
-                    >
-                      Inventory →
-                    </button>
-                    <small>Stock levels, receipts, batches and counts</small>
-                  </div>
-                )}
-                {team && current && (
-                  <div className="row mt-5">
-                    <button
-                      onClick={() => {
-                        tell("");
-                        showCatalog(true);
-                      }}
-                    >
-                      Product catalog →
-                    </button>
-                    <small>Products, variants and prices</small>
-                  </div>
-                )}
-                {team && current && (
-                  <div className="row mt-5">
-                    <button
-                      onClick={() => {
-                        tell("");
-                        showSim(true);
-                      }}
-                    >
-                      Demand simulator →
-                    </button>
-                    <small>
-                      Explore seasonal sales and stock shortages with synthetic
-                      data
-                    </small>
-                  </div>
-                )}
-                {team?.members && current && (
-                  <div className="row mt-5">
-                    <button
-                      onClick={() => {
-                        tell("");
-                        showNetwork(true);
-                      }}
-                    >
-                      Manage network →
-                    </button>
-                    <small>
-                      Regions, locations, supply routes and settings
-                    </small>
-                  </div>
-                )}
-              </nav>
-              <div className="columns">
-                <div>
-                  {info.invitations.map((i) => (
-                    <section key={i.id}>
-                      <h2>{i.name}</h2>
-                      <p>You’re invited as {human(i.role)}.</p>
-                      <button
-                        onClick={() => act("accept", { invitationId: i.id })}
-                      >
-                        Accept invitation
-                      </button>
-                    </section>
-                  ))}
-                  {!org && (
-                    <section>
-                      <h2>Join a team</h2>
-                      <p>
-                        Invitations sent to {email} appear here. Ask your
-                        administrator to invite that address or start your own
-                        organization.
-                      </p>
-                    </section>
-                  )}
-                  {team && (
-                    <>
-                      <section>
-                        <h2>Location access</h2>
-                        <p>Your role · {human(team.role)}</p>
-                        {team.locations.map((l) => (
-                          <div className="row line" key={l.id}>
-                            {l.name}
-                            <small>{human(l.kind)}</small>
+                        <div className="swMember">
+                          <span className="swAvatar">{initials(m.name)}</span>
+                          <div>
+                            <strong>{m.name}</strong>
+                            <small>
+                              {[human(m.role), m.jobTitle, m.department]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </small>
+                            <small>
+                              {team.locations.find((l) => l.id === m.locationId)
+                                ?.name ??
+                                team.regions?.find((r) => r.id === m.regionId)
+                                  ?.name ??
+                                (m.locationId || m.regionId
+                                  ? "Assigned scope"
+                                  : "Organization-wide")}
+                            </small>
                           </div>
-                        ))}
-                        {!team.locations.length && (
-                          <p>No locations assigned yet.</p>
-                        )}
-                      </section>
-                      {team.members && (
-                        <>
-                          <section>
-                            <h2>Invite an employee</h2>
-                            <p>
-                              Invitations appear in the employee’s account for
-                              seven days. No email is sent.
-                            </p>
-                            <form
-                              onSubmit={submit("invite", {
-                                organizationId: org,
-                              })}
-                            >
-                              <label>
-                                Work email
-                                <input name="email" required type="email" />
-                              </label>
-                              <RoleFields team={team} />
-                              <button>Create invitation</button>
-                            </form>
-                            {team.pending?.map((i) => (
-                              <div key={i.id} className="row line">
-                                {i.email} · {human(i.role)}
-                                <button
-                                  className="link"
-                                  onClick={() =>
-                                    act("revoke", {
+                          <Availability person={m} />
+                        </div>
+                        {m.role !== "owner" &&
+                          (team.role === "owner" || m.role !== "admin") && (
+                            <details>
+                              <summary>Manage access</summary>
+                              <form
+                                onSubmit={submit("assign", {
+                                  organizationId: org,
+                                  userId: m.id,
+                                })}
+                              >
+                                <RoleFields team={team} member={m} />
+                                <button>Save role</button>
+                              </form>
+                              <button
+                                className="link"
+                                onClick={() => {
+                                  if (
+                                    !m.active ||
+                                    confirm(
+                                      "Disable this membership and cancel their outstanding invitations?",
+                                    )
+                                  )
+                                    void act(m.active ? "disable" : "enable", {
                                       organizationId: org,
-                                      invitationId: i.id,
-                                    })
-                                  }
-                                >
-                                  Revoke
-                                </button>
-                              </div>
-                            ))}
-                          </section>
-                          <section>
-                            <h2>Team members</h2>
-                            {team.members.map((m) => (
-                              <div className="line" key={m.id}>
-                                <strong>{m.name}</strong> · {human(m.role)}{" "}
-                                {!m.active && "· Disabled"}
-                                {m.role !== "owner" &&
-                                  (team.role === "owner" ||
-                                    m.role !== "admin") && (
-                                    <details>
-                                      <summary>Manage access</summary>
-                                      <form
-                                        onSubmit={submit("assign", {
-                                          organizationId: org,
-                                          userId: m.id,
-                                        })}
-                                      >
-                                        <RoleFields team={team} member={m} />
-                                        <button>Save role</button>
-                                      </form>
-                                      <button
-                                        className="link"
-                                        onClick={() => {
-                                          if (
-                                            !m.active ||
-                                            confirm(
-                                              "Disable this membership and cancel their outstanding invitations?",
-                                            )
-                                          )
-                                            void act(
-                                              m.active ? "disable" : "enable",
-                                              {
-                                                organizationId: org,
-                                                userId: m.id,
-                                              },
-                                            );
-                                        }}
-                                      >
-                                        {m.active
-                                          ? "Disable access"
-                                          : "Restore access"}
-                                      </button>
-                                    </details>
-                                  )}
-                              </div>
-                            ))}
-                          </section>
-                        </>
-                      )}
-                      {team.history && (
-                        <section>
-                          <Activity items={team.history} />
-                        </section>
-                      )}
-                    </>
-                  )}
-                </div>
-                <div>
-                  <section>
-                    <h2>My profile</h2>
-                    <p>{email}</p>
-                    <form onSubmit={submit("profile")}>
-                      <label>
-                        Display name
-                        <input
-                          key={info.name}
-                          required
-                          maxLength={100}
-                          defaultValue={info.name}
-                          name="name"
-                        />
-                      </label>
-                      <button>Save profile</button>
-                    </form>
-                    <a href="/forgot-password">Reset password</a>
-                    <Activity items={info.history} />
+                                      userId: m.id,
+                                    });
+                                }}
+                              >
+                                {m.active ? "Disable access" : "Restore access"}
+                              </button>
+                            </details>
+                          )}
+                      </div>
+                    ))}
                   </section>
-                  <section>
-                    <h2>Create organization</h2>
-                    <form onSubmit={submit("create")}>
-                      <label>
-                        Organization name
-                        <input name="name" maxLength={100} required />
-                      </label>
-                      <button>Create workspace</button>
-                    </form>
-                  </section>
-                </div>
-              </div>
+                </>
+              )}
+              {team.history && (
+                <section>
+                  <Activity items={team.history} />
+                </section>
+              )}
             </>
-          )}{" "}
-        </fieldset>
+          )}
+        </div>
+        <div>
+          <section>
+            <h2>My profile</h2>
+            <div className="line">
+              Sign-in email<small>{email}</small>
+            </div>
+            <div className="line">
+              Last sign-in
+              <small>
+                {lastLogin
+                  ? new Date(lastLogin).toLocaleString()
+                  : "Unavailable"}
+              </small>
+            </div>
+            <div className="line">
+              Device time zone
+              <small>{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
+            </div>
+            <form
+              key={org + revision}
+              onSubmit={submit("profile", org ? { organizationId: org } : {})}
+            >
+              <label>
+                Display name
+                <input
+                  key={info.name}
+                  required
+                  maxLength={100}
+                  defaultValue={info.name}
+                  name="name"
+                />
+              </label>
+              <ProfileFields phone={info.phone} team={team} />
+              <button>{busy ? "Saving…" : "Save profile"}</button>
+            </form>
+            <a href="/forgot-password">Reset password</a>
+            <Activity items={info.history} />
+          </section>
+          <section>
+            <h2>Create organization</h2>
+            <form onSubmit={submit("create")}>
+              <label>
+                Organization name
+                <input name="name" maxLength={100} required />
+              </label>
+              <button>Create workspace</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </fieldset>
+  );
+  if (!info || !team || !current)
+    return (
+      <main className="workspace swWork swOnboard">
+        <header className="row">
+          <Brand />
+          <button className="link" onClick={logout}>
+            Sign out
+          </button>
+        </header>
+        {banner}
+        {info && !current && !info.organizations.length
+          ? account
+          : !notice && <Loading />}
+        <Help open={chat} onToggle={toggleChat} />
+      </main>
+    );
+  const permitted = modules(team.role, !!team.members).some(
+    ([id]) => id === page,
+  );
+  return (
+    <Shell
+      key={operator + org}
+      org={org}
+      name={info.name}
+      email={email}
+      role={team.role}
+      work={team}
+      organizations={info.organizations}
+      locations={team.locations}
+      members={team.members}
+      invites={info.invitations.length}
+      page={page}
+      go={go}
+      switchOrg={(id) => {
+        setTeam(undefined);
+        go("home");
+        toggleChat(false);
+        select(id);
+      }}
+      logout={logout}
+      request={request}
+      pending={inFlight > 0}
+      refresh={() => refresh((v) => v + 1)}
+      version={version}
+      bot={chat}
+      ask={toggleChat}
+    >
+      {banner}
+      {info.invitations.length > 0 && page === "home" && (
+        <button className="link" onClick={() => go("profile")}>
+          Review invitations ({info.invitations.length})
+        </button>
       )}
-      <footer>
-        <small>StockWeave — Your Business Impact Partner</small>
-      </footer>
-    </main>
+      {!permitted ? (
+        <button onClick={() => go("home")}>Return to overview</button>
+      ) : page === "profile" ? (
+        account
+      ) : page === "tasks" ? (
+        <Tasks
+          key={org}
+          org={org}
+          request={request}
+          link={tasks}
+          back={() => go(tasks.alertId ? "alerts" : "home")}
+        />
+      ) : page === "reports" ? (
+        <Reports
+          org={org}
+          key={org}
+          company={current.name}
+          sites={team.locations}
+          warehouse={team.role === "warehouse_manager"}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "imports" ? (
+        <Integrations
+          key={org}
+          org={org}
+          sites={team.locations}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "scenarios" ? (
+        <Scenarios
+          org={org}
+          key={org}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "impact" ? (
+        <Impact
+          plan={
+            team.role === "analyst"
+              ? undefined
+              : (d) => {
+                  go("transfers");
+                  setDraft(d);
+                }
+          }
+          key={org}
+          org={org}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "signals" ? (
+        <Signals
+          key={org}
+          org={org}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "forecast" ? (
+        <Forecast
+          key={org}
+          org={org}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "quality" ? (
+        <Quality
+          key={org}
+          org={org}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "transfers" ? (
+        <Transfers
+          key={org}
+          org={org}
+          request={request}
+          draft={draft}
+          back={() => go("home")}
+        />
+      ) : page === "supply" ? (
+        <Supply
+          plan={
+            team.role === "analyst"
+              ? undefined
+              : (d) => {
+                  go("transfers");
+                  setDraft(d);
+                }
+          }
+          key={org}
+          org={org}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "alerts" ? (
+        <Alerts
+          key={org}
+          org={org}
+          request={request}
+          open
+          task={(link) => {
+            go("tasks");
+            setTasks(link);
+          }}
+          toggle={() => go("home")}
+        />
+      ) : page === "analytics" ? (
+        <Analytics
+          key={org}
+          org={org}
+          sites={team.locations}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "sim" ? (
+        <Simulator key={org} back={() => go("home")} />
+      ) : page === "pos" ? (
+        <Pos
+          operator={operator}
+          key={org}
+          org={org}
+          sites={team.locations}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "inventory" ? (
+        <Inventory
+          initialSite={query}
+          key={org + query}
+          org={org}
+          sites={team.locations}
+          request={request}
+          back={() => go("home")}
+        />
+      ) : page === "catalog" ? (
+        <Catalog
+          initialSearch={query}
+          key={org + query}
+          org={org}
+          request={request}
+          back={() => {
+            go("home");
+            reload((v) => v + 1);
+          }}
+        />
+      ) : team.members && page === "network" ? (
+        <Network
+          key={org}
+          org={org}
+          request={request}
+          refresh={() => reload((v) => v + 1)}
+          team={() => go("profile")}
+        />
+      ) : (
+        <Dashboard
+          org={org}
+          name={info.name || email}
+          role={team.role}
+          locations={team.locations}
+          go={go}
+          request={request}
+          version={version}
+          refresh={() => refresh((v) => v + 1)}
+          ask={() => toggleChat(true)}
+        />
+      )}
+    </Shell>
   );
 }

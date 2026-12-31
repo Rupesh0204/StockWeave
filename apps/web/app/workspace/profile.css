@@ -1,0 +1,113 @@
+.swStatus {
+  --dot: #078660;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 24px;
+  background: #e4f7f0;
+  color: #076246;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: middle;
+  letter-spacing: normal;
+}
+.swStatus:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.swStatus:is(
+  [data-state="away"],
+  [data-state="pending"],
+  [data-state="paused"]
+) {
+  --dot: #d18408;
+  background: #fff3d4;
+  color: #834b00;
+}
+.swStatus:is([data-state="inactive"], [data-state="closed"]) {
+  --dot: #bf4555;
+  background: #ffebee;
+  color: #972438;
+}
+.swStatus[data-state="maintenance"] {
+  --dot: #7149ce;
+  background: #efeaff;
+  color: #50319d;
+}
+.swPresence,
+.swMember {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.swMember {
+  display: flex;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.swMember > div {
+  flex: 1;
+  min-width: min(100%, 130px);
+}
+.swWorkDetails {
+  display: grid;
+  gap: 12px;
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--rule);
+}
+.swAccount .swWelcome .swPresence {
+  margin-top: 12px;
+}
+.swAccount .swWelcome .swPresence small {
+  margin: 0;
+}
+.swAccount .swWorkDetails h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.swAccount .swSelected {
+  background: #f4f1ff;
+  outline: 4px solid #f4f1ff;
+}
+.swAccount .swMember small {
+  margin-top: 4px;
+}
+.swMember .swPresence small {
+  margin: 0;
+}
+.swAccount .swMember .swAvatar {
+  flex: none;
+  margin: 0;
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.swAccount .swMember small {
+  overflow-wrap: anywhere;
+}
+.swAccount .swMember + details {
+  margin-top: 12px;
+}
+.swAccount .swWelcome > div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.swAccount .swMember strong {
+  font-weight: 650;
+}
+.swAccount .swMember .swStatus {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .swAccount .columns > div:last-child {
+    order: -1;
+  }
+}

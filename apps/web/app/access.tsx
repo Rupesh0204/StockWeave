@@ -253,38 +253,21 @@ export default function Access({
         </div>
         <small>StockWeave — Your Business Impact Partner</small>
       </section>
-      <aside className="visual" aria-label="StockWeave network illustration">
-        <div className="eyebrow">Inventory intelligence</div>
-        <h2>
-          Every branch,
-          <br />
-          <em>in focus.</em>
-        </h2>
-        <svg viewBox="0 0 600 380" aria-hidden="true">
-          {Array.from({ length: 23 }, (_, i) => (
-            <path
-              key={i}
-              d={`M-5 ${100 + i * 6} C230 ${100 + i * 6}, 345 ${340 - i * 14}, 610 ${250 - i * 7}`}
-              stroke={i % 4 === 0 ? "#bcffbd" : "#47b7a3"}
-              strokeWidth="1.25"
-              fill="none"
-            />
-          ))}
-          {[
-            [114, 137],
-            [314, 188],
-            [492, 232],
-          ].map(([x, y]) => (
-            <g key={x} transform={`translate(${x} ${y})`}>
-              <circle r="24" fill="#bffed2" opacity=".13" />
-              <circle r="12" fill="#083c3e" stroke="#bbffbd" />
-              <circle r="5" fill="#bdffbb" />
-            </g>
-          ))}
-        </svg>
+      <aside className="visual" aria-label="StockWeave distribution center">
+        <div className="vistaNotch">
+          <Brand />
+        </div>
+        <div>
+          <div className="eyebrow">Inventory intelligence</div>
+          <h2>
+            Every branch,
+            <br />
+            in focus<em>.</em>
+          </h2>
+        </div>
         <p>
-          Track inventory across locations, spot demand shifts and coordinate
-          your team.
+          Track stock, spot changes in demand and coordinate your team across
+          locations.
         </p>
       </aside>
     </main>

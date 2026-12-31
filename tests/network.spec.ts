@@ -7,6 +7,7 @@ test("admin builds a regional supply network with isolated fixtures", async ({
 }) => {
   const bundle = await build({
     bundle: true,
+    loader: { ".css": "empty" },
     write: false,
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
@@ -28,7 +29,11 @@ test("admin builds a regional supply network with isolated fixtures", async ({
     },
   });
   await page.setContent('<main class="workspace" id="root"></main>');
-  for (const path of ["globals.css", "workspace/network.css"])
+  for (const path of [
+    "globals.css",
+    "workspace/network.css",
+    "workspace/profile.css",
+  ])
     await page.addStyleTag({
       content:
         "*{box-sizing:border-box}" +
