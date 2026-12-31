@@ -8,10 +8,14 @@ export type Item = {
   unit: string;
   available: number;
 };
-export type CartLine = Pick<Item, "id" | "price" | "currency"> & {
-  quantity: number;
-};
-export type Line = {
+type Rates = { discountBps?: number; taxBps?: number };
+export type CartLine = Rates &
+  Pick<Item, "id" | "price" | "currency"> & {
+    quantity: number;
+  };
+export type Line = Rates & {
+  tax?: number;
+  discount?: number;
   id: string;
   sku: string;
   name: string;
@@ -22,6 +26,12 @@ export type Line = {
   direction: "sold" | "returned";
 };
 export type Receipt = {
+  cashReceived?: number;
+  changeDue?: number;
+  taxMode?: "split" | "igst";
+  cgst?: number;
+  sgst?: number;
+  igst?: number;
   returned?: Record<string, number>;
   id: string;
   number: number;
@@ -47,6 +57,7 @@ export type Receipt = {
   lines: Line[];
 };
 export type Register = {
+  cameraAllowed: boolean;
   manager: boolean;
   operating: boolean;
   date: string;
@@ -112,10 +123,10 @@ export function totals(cart: CartLine[], discountBps: number, taxBps: number) {
     tax = 0;
   for (const line of cart) {
     const gross = rounded(line.price, Math.round(line.quantity * 1000), 1000);
-    const reduction = rounded(gross, discountBps, 10000);
+    const reduction = rounded(gross, line.discountBps ?? discountBps, 10000);
     subtotal += gross;
     discount += reduction;
-    tax += rounded(gross - reduction, taxBps, 10000);
+    tax += rounded(gross - reduction, line.taxBps ?? taxBps, 10000);
   }
   return { subtotal, discount, tax, total: subtotal - discount + tax };
 }

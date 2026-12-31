@@ -1,6 +1,18 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  async rewrites() {
+    const api = (process.env.API_URL || "http://127.0.0.1:4000").replace(
+      /\/$/,
+      "",
+    );
+    return [
+      {
+        source: "/api/v1/account/:path*",
+        destination: api + "/api/v1/account/:path*",
+      },
+    ];
+  },
   async headers() {
     return [
       {

@@ -40,7 +40,9 @@ test("opening receipt, retry safety, reservation, history and mobile layout", as
  }
  return structuredClone(db)
  }
- createRoot(document.getElementById("root")).render(<Inventory request={request} org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} back={()=>{}}/>)
+ const root=createRoot(document.getElementById("root"))
+ window.showRole=role=>root.render(<Inventory role={role} request={request} org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} back={()=>{}}/>)
+ window.showRole("branch_manager")
  `,
     },
   });
@@ -91,6 +93,12 @@ test("opening receipt, retry safety, reservation, history and mobile layout", as
   expect(
     await page.evaluate(() => document.body.scrollWidth),
   ).toBeLessThanOrEqual(370);
+  await page.evaluate('window.showRole("cashier")');
+  await expect(page.getByRole("button", { name: "View timeline" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText("A1", { exact: true })).toBeVisible();
+  await page.evaluate('window.showRole("analyst")');
   await click("View timeline");
   await expect(page.getByRole("dialog")).toContainText("Invoice #170");
   await expect(page.getByText(/Sold to customer/)).toBeVisible();

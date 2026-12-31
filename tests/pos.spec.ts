@@ -23,6 +23,16 @@ test("product identifiers and exact invoice rounding", () => {
   expect(() => match([item, { ...item, sku: "00001" }], "00001")).toThrow(
     /Multiple matches/,
   );
+  expect(
+    totals(
+      [
+        { ...item, quantity: 2, discountBps: 1000, taxBps: 150 },
+        { ...item, id: "another", quantity: 1, price: 12000 },
+      ],
+      0,
+      300,
+    ),
+  ).toEqual({ subtotal: 12998, discount: 100, tax: 373, total: 13271 });
   expect(totals([{ ...item, quantity: 3 }], 1000, 500)).toEqual({
     subtotal: 1497,
     discount: 150,
@@ -51,7 +61,7 @@ async function register(
  window.decode=(canvas)=>new BrowserMultiFormatReader().decodeFromCanvas(canvas).getText()
  window.orders=[]
  async function request(action,data){
- if(action==="posRegister")return {date:"2026-12-29",operating:data.locationId!=="paused",manager:true,pending:[],items:[item,{...item,id:"empty",name:"Sold out",sku:"SW-02",barcode:null,available:0}]}
+ if(action==="posRegister")return {cameraAllowed:true,date:"2026-12-29",operating:data.locationId!=="paused",manager:true,pending:[],items:[item,{...item,id:"empty",name:"Sold out",sku:"SW-02",barcode:null,available:0}]}
  if(action==="posHistory")return {receipts:[],summary:[],count:0}
  window.orders.push(data)
  if(window.problem==="lost")throw Error("No response")
@@ -59,7 +69,7 @@ async function register(
  const line=data.items[0]
  return {...data,id:"sale",date:"2026-12-29",created:"2026-12-29T12:00:00Z",timezone:"Asia/Kolkata",company:"Aster",outlet:"West",cashier:"Ana",currency:"INR",number:42,subtotal:998,total:998,discount:0,refund:0,tax:0,lines:[{...item,...line,total:998,direction:"sold"}]}
  }
- createRoot(document.getElementById("root")).render(<Pos operator={${JSON.stringify(operator)}} org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"paused",name:"Paused",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} request={request} back={()=>{}}/>)
+ createRoot(document.getElementById("root")).render(<Pos role="cashier" operator={${JSON.stringify(operator)}} org="demo" sites={[{id:"store",name:"Main",kind:"outlet"},{id:"paused",name:"Paused",kind:"outlet"},{id:"external",name:"Retailer",kind:"retailer"}]} request={request} back={()=>{}}/>)
  `,
     },
   });

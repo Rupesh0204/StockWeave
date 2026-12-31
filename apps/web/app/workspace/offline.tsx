@@ -7,6 +7,7 @@ type Pending = {
   total: number;
   label: string;
   payload: {
+    camera?: true;
     items: CartLine[];
     requestId: string;
     payment: string;
@@ -70,6 +71,11 @@ export function useQueue(
           { ...p.payload, kind: "sale" },
           operator,
         )) as Receipt;
+        if (
+          p.payload.camera &&
+          (!receipt?.id || !receipt.number || receipt.total !== p.total)
+        )
+          throw Error("Invoice not confirmed. Check receipts before retrying.");
       } catch (e) {
         const err = e as Error & { rejected?: boolean };
         if (err.rejected && localStorage.getItem(prefix + p.id))
@@ -93,7 +99,7 @@ export function useQueue(
       try {
         const queue = read();
         for (const p of queue) {
-          if (p.conflict && !manual) break;
+          if ((p.conflict || p.payload.camera) && !manual) break;
           try {
             await send(p);
             count++;
@@ -159,14 +165,26 @@ export function useQueue(
     try {
       status("");
       const older = read();
+      if (sale.camera && (!navigator.onLine || older.length))
+        throw Error("Connection required");
       localStorage.setItem(prefix + pending.id, JSON.stringify(pending));
       try {
         if (navigator.onLine && !older.length) return await send(pending);
       } catch (e) {
-        status("Sale saved for review. " + (e as Error).message);
+        if (sale.camera && (e as Error & { rejected?: boolean }).rejected) {
+          localStorage.removeItem(prefix + pending.id);
+          throw e;
+        }
+        status(
+          (sale.camera
+            ? "Invoice status unknown. Check receipts before retrying this same sale. "
+            : "Sale saved for review. ") + (e as Error).message,
+        );
       }
       return null;
-    } catch {
+    } catch (e) {
+      if (sale.camera && (e as Error & { rejected?: boolean }).rejected)
+        throw e;
       throw Error(
         "Unable to save on this device. Check browser storage and receipts before retrying.",
       );

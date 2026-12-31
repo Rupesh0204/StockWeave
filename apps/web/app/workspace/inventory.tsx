@@ -83,6 +83,7 @@ type Entry = {
   destination: string;
 };
 type Props = {
+  role: string;
   initialSite?: string;
   org: string;
   sites: Site[];
@@ -370,6 +371,7 @@ function Movement({
   );
 }
 export default function Inventory({
+  role,
   initialSite = "",
   org,
   sites,
@@ -377,6 +379,15 @@ export default function Inventory({
   back,
 }: Props) {
   const live = useStockRevision();
+  const canTrace = [
+    "owner",
+    "admin",
+    "regional_manager",
+    "branch_manager",
+    "warehouse_manager",
+    "inventory_staff",
+    "analyst",
+  ].includes(role);
   const [tracking, track] = useState<Batch>();
   const owned = sites.filter((s) => s.kind !== "retailer");
   const [chosen, setSite] = useView(
@@ -527,7 +538,7 @@ export default function Inventory({
     ) ?? [];
   return (
     <fieldset className="network inventory" disabled={busy}>
-      {tracking && (
+      {canTrace && tracking && (
         <Journey
           batch={tracking}
           org={org}
@@ -771,20 +782,22 @@ export default function Inventory({
                                 <div key={l.id} className="stockLot">
                                   <div>
                                     <strong>{l.batch}</strong>
-                                    <button
-                                      type="button"
-                                      className="link"
-                                      onClick={() =>
-                                        track({
-                                          sku: i.sku,
-                                          variant: i.id,
-                                          unit: i.unit,
-                                          batch: l.batch,
-                                        })
-                                      }
-                                    >
-                                      View timeline
-                                    </button>
+                                    {canTrace && (
+                                      <button
+                                        type="button"
+                                        className="link"
+                                        onClick={() =>
+                                          track({
+                                            sku: i.sku,
+                                            variant: i.id,
+                                            unit: i.unit,
+                                            batch: l.batch,
+                                          })
+                                        }
+                                      >
+                                        View timeline
+                                      </button>
+                                    )}
                                     <small>
                                       {l.expires
                                         ? "Expires " + l.expires

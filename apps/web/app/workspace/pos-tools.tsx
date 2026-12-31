@@ -1,70 +1,186 @@
 import { useEffect, useRef, useState } from "react";
 import { money, qr, type Item, type Receipt } from "./pos-data";
 
+// Permission is requested only after a deliberate tap. Never upload or retain frames.
 export function Scanner({
   read,
   close,
+  preference,
 }: {
   read: (code: string) => void;
   close: () => void;
+  preference: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [error, setError] = useState("");
-  const handler = useRef(read);
+  const [allowed, allow] = useState(() => {
+    try {
+      return localStorage.getItem(preference) === "yes";
+    } catch {
+      return false;
+    }
+  });
+  const [error, fail] = useState("");
+  const [attempt, retry] = useState(0);
+  const handler = useRef({ read, close });
   useEffect(() => {
-    handler.current = read;
-  }, [read]);
+    handler.current = { read, close };
+  }, [read, close]);
+  function choose(remember: boolean) {
+    try {
+      if (remember) localStorage.setItem(preference, "yes");
+      else localStorage.removeItem(preference);
+    } catch {
+      /* Device storage is optional. */
+    }
+    allow(true);
+  }
   useEffect(() => {
-    let stopped = false;
-    let stop: (() => void) | undefined;
+    if (!allowed) return;
     const element = video.current!;
+    let stopped = false,
+      stream: MediaStream | undefined,
+      controls: { stop: () => void } | undefined;
+    function stop() {
+      stopped = true;
+      controls?.stop();
+      controls = undefined;
+      stream?.getTracks().forEach((track) => track.stop());
+      stream = undefined;
+      element.srcObject = null;
+    }
+    function leave() {
+      stop();
+      handler.current.close();
+    }
+    function visibility() {
+      if (document.hidden) leave();
+    }
     async function start() {
       try {
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+          fail(
+            "Open StockWeave over HTTPS on your phone, or enter the product code below.",
+          );
+          return;
+        }
         const { BrowserMultiFormatReader } = await import("@zxing/browser");
         if (stopped) return;
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+          },
+          audio: false,
+        });
+        if (stopped) {
+          stop();
+          return;
+        }
         const reader = new BrowserMultiFormatReader();
-        const controls = await reader.decodeFromConstraints(
-          { video: { facingMode: { ideal: "environment" } }, audio: false },
+        controls = await reader.decodeFromStream(
+          stream,
           element,
           (result, _error, control) => {
-            if (result && !stopped) {
-              stopped = true;
-              control.stop();
-              handler.current(result.getText());
-            }
+            if (!result || stopped) return;
+            controls = control;
+            stop();
+            handler.current.read(result.getText());
           },
         );
-        stop = () => controls.stop();
         if (stopped) stop();
-      } catch {
-        if (!stopped)
-          setError(
-            "Camera unavailable. Check camera permission on localhost or HTTPS, or type the SKU.",
-          );
+      } catch (e) {
+        if (stopped) return;
+        stop();
+        const code = (e as Error).name;
+        fail(
+          code === "NotAllowedError"
+            ? "Camera access denied. Allow camera for this site in site settings, or type the SKU."
+            : code === "NotFoundError"
+              ? "No camera found. Enter a product code instead."
+              : "Camera unavailable. Close other camera apps and retry.",
+        );
       }
     }
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", visibility);
     void start();
     return () => {
-      stopped = true;
-      stop?.();
-      (element.srcObject as MediaStream | null)
-        ?.getTracks?.()
-        .forEach((t) => t.stop());
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", visibility);
+      stop();
     };
-  }, []);
+  }, [attempt, allowed]);
   return (
-    <div className="camera">
-      <video muted playsInline ref={video} aria-label="Scan product label" />
-      <p role="status">
-        {error || "Center one QR code or barcode in the frame."}
-      </p>
-      <button type="button" className="link" onClick={close}>
-        Close camera
-      </button>
+    <div className="camera" role="region" aria-label="Product scanner">
+      {!allowed ? (
+        <>
+          <strong>Use the camera for this sale?</strong>
+          <p>
+            Scan one label at a time. Images stay on this device. Your browser
+            may also ask for site permission.
+          </p>
+          <div className="row">
+            <button type="button" onClick={() => choose(false)}>
+              Allow this time
+            </button>
+            <button type="button" className="link" onClick={() => choose(true)}>
+              Remember on this site
+            </button>
+            <button type="button" className="link" onClick={close}>
+              Deny
+            </button>
+          </div>
+          <small>
+            Remember skips this step for this account. The camera only opens
+            when you tap Scan.
+          </small>
+        </>
+      ) : (
+        <>
+          <video
+            muted
+            playsInline
+            hidden={!!error}
+            ref={video}
+            aria-label="Scan product label"
+          />
+          <p role="status">
+            {error ||
+              "Center one StockWeave QR code or barcode. Scanning stops after one match."}
+          </p>
+          <div className="row">
+            {error && (
+              <button
+                type="button"
+                onClick={() => {
+                  fail("");
+                  retry((x) => x + 1);
+                }}
+              >
+                Retry camera
+              </button>
+            )}
+            <button type="button" className="link" onClick={close}>
+              Close camera
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                try {
+                  localStorage.removeItem(preference);
+                } catch {}
+                close();
+              }}
+            >
+              Forget choice
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
-
 export function Label({ item, close }: { item: Item; close: () => void }) {
   const matrix = useRef<HTMLCanvasElement>(null),
     barcode = useRef<SVGSVGElement>(null);
@@ -129,6 +245,12 @@ export function Label({ item, close }: { item: Item; close: () => void }) {
 
 export function Invoice({ bill }: { bill: Receipt }) {
   const amount = (n: number) => money(n, bill.currency);
+  const custom = bill.lines.some(
+    (l) =>
+      l.direction === "sold" &&
+      ((l.taxBps ?? bill.taxBps) !== bill.taxBps ||
+        (l.discountBps ?? bill.discountBps) !== bill.discountBps),
+  );
   return (
     <div className="paper">
       <div className="row">
@@ -161,16 +283,37 @@ export function Invoice({ bill }: { bill: Receipt }) {
             </span>
             <span>{amount(l.total)}</span>
           </div>
+          {l.direction === "sold" && l.taxBps != null && (
+            <small>
+              Discount {(l.discountBps ?? 0) / 100}% · {amount(l.discount ?? 0)}{" "}
+              / {bill.taxMode ? "GST" : "Tax"} {l.taxBps / 100}% ·{" "}
+              {amount(l.tax ?? 0)}
+            </small>
+          )}
         </div>
       ))}
       <div className="line">
         {[
           ["Subtotal", amount(bill.subtotal)],
           [
-            "Discount (" + bill.discountBps / 100 + "%)",
+            custom ? "Discount" : "Discount (" + bill.discountBps / 100 + "%)",
             amount(-bill.discount),
           ],
-          ["Tax (" + bill.taxBps / 100 + "%)", amount(bill.tax)],
+          ...(bill.taxMode === "split"
+            ? [
+                ["CGST", amount(bill.cgst ?? 0)],
+                ["SGST", amount(bill.sgst ?? 0)],
+              ]
+            : [
+                [
+                  bill.taxMode === "igst"
+                    ? "IGST"
+                    : custom
+                      ? "Tax"
+                      : "Tax (" + bill.taxBps / 100 + "%)",
+                  amount(bill.tax),
+                ],
+              ]),
           ["Refund", amount(-bill.refund)],
         ].map(([name, value]) => (
           <div key={name} className="row">
@@ -185,6 +328,12 @@ export function Invoice({ bill }: { bill: Receipt }) {
         </strong>
         <strong>{amount(Math.abs(bill.total))}</strong>
       </div>
+      {bill.cashReceived != null && (
+        <div className="row">
+          <span>Cash received {amount(bill.cashReceived)}</span>
+          <span>Change {amount(bill.changeDue ?? 0)}</span>
+        </div>
+      )}
       <small>StockWeave · Payment record only</small>
     </div>
   );

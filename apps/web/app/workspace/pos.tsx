@@ -26,6 +26,7 @@ import { Invoice, Label, Scanner } from "./pos-tools";
 import "./pos.css";
 
 type Props = {
+  role: string;
   operator: string;
   org: string;
   sites: { id: string; name: string; kind: string }[];
@@ -44,6 +45,7 @@ type ReturnInfo = {
 };
 const pages = ["Register", "Receipts", "Return requests"] as const;
 function Counter({
+  role,
   operator,
   org,
   site,
@@ -51,6 +53,7 @@ function Counter({
 }: {
   org: string;
   site: string;
+  role: string;
   operator: string;
   request: Props["request"];
 }) {
@@ -64,9 +67,43 @@ function Counter({
   const [message, tell] = useState("");
   const [busy, wait] = useState(false);
   const [camera, scan] = useState(false);
+  const [captured, setCaptured] = useState("");
+  const [method, setMethod] = useState("cash"),
+    [cash, setCash] = useState(""),
+    [mode, setMode] = useState("split");
+  const cameraAccess =
+    (role === "owner" || role === "cashier") &&
+    snapshot?.cameraAllowed === true;
+  const scanner = useRef<HTMLDivElement>(null);
+  function openScanner() {
+    printLabel(undefined);
+    tell("");
+    scan(true);
+    requestAnimationFrame(() =>
+      scanner.current?.scrollIntoView({ block: "center" }),
+    );
+  }
+  function changeRate(id: string, key: "taxBps" | "discountBps", rate: string) {
+    update((lines) =>
+      lines.map((l) =>
+        l.id === id
+          ? {
+              ...l,
+              [key]:
+                rate === ""
+                  ? undefined
+                  : Math.round(
+                      Math.max(0, Math.min(100, Number(rate) || 0)) * 100,
+                    ),
+            }
+          : l,
+      ),
+    );
+  }
   const [label, printLabel] = useState<Item>();
   const [query, search] = useState("");
   const [cart, update] = useState<CartLine[]>([]);
+  const cameraBill = !!captured && cart.length > 0;
   const [discount, reduce] = useState("0"),
     [tax, levy] = useState("0");
   const [bill, view] = useState<Receipt>();
@@ -92,7 +129,11 @@ function Counter({
     let active = true;
     request("posRegister", { organizationId: org, locationId: site })
       .then((data) => {
-        if (active) setRegister(data as Register);
+        if (active) {
+          const latest = data as Register;
+          setRegister(latest);
+          if (!latest.cameraAllowed || !latest.operating) scan(false);
+        }
       })
       .catch((e) => {
         if (active) tell(e.message);
@@ -168,6 +209,11 @@ function Counter({
 
   function clear() {
     update([]);
+    setCaptured("");
+    setCash("");
+    setMethod("cash");
+    setMode("split");
+    scan(false);
     reduce("0");
     levy("0");
     credit(undefined);
@@ -184,7 +230,7 @@ function Counter({
     go(0);
     setHistory(undefined);
   }
-  function add(item: Item, scanned = false) {
+  function add(item: Item, scanned = false, fromCamera = false) {
     if (!register?.operating) return tell("Sales are paused at this outlet.");
     if (item.available <= 0)
       return tell(
@@ -223,6 +269,19 @@ function Counter({
     );
     tell("");
     if (scanned) search("");
+    if (fromCamera) {
+      setCaptured(
+        item.name +
+          " · " +
+          quantity +
+          " " +
+          item.unit +
+          " · " +
+          money(item.price, item.currency) +
+          " each",
+      );
+      return;
+    }
     if (scanned || window.matchMedia("(pointer: fine)").matches) {
       input.current?.focus({ preventScroll: true });
       input.current?.select();
@@ -297,8 +356,17 @@ function Counter({
   }
   function checkout(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    if (!cart.length) return;
+    if (
+      !cart.length ||
+      !new FormData(e.currentTarget).has("settled") ||
+      !register?.operating ||
+      running.current ||
+      (cameraBill &&
+        (!cameraAccess || !navigator.onLine || queue.entries.length)) ||
+      shortCash ||
+      camera
+    )
+      return;
     const back = exchange
       ? {
           originalId: exchange.originalId,
@@ -311,7 +379,13 @@ function Counter({
     void commit({
       ...back,
       kind: exchange ? "exchange" : "sale",
-      payment: f.get("payment"),
+      payment: method,
+      expectedDue: due,
+      ...(cameraBill ? { camera: true } : {}),
+      ...(isINR ? { taxMode: mode } : {}),
+      ...(method === "cash" && due > 0 && cash !== ""
+        ? { cashReceived: received }
+        : {}),
       confirmed: true,
       discountBps,
       taxBps,
@@ -377,6 +451,15 @@ function Counter({
       .includes(query.toLowerCase().trim()),
   );
   const due = sums.total - (exchange?.amount || 0);
+  const isINR = cart[0]?.currency === "INR";
+  const received = Math.round(Number(cash) * 100);
+  const shortCash =
+    method === "cash" &&
+    due > 0 &&
+    ((cameraBill && !cash) ||
+      (cash !== "" && (!Number.isSafeInteger(received) || received < due)));
+  const locked =
+    cameraBill && (!cameraAccess || !queue.online || !!queue.entries.length);
   return (
     <fieldset className="network pos" disabled={busy || queue.syncing}>
       {queue.panel}
@@ -407,7 +490,7 @@ function Counter({
         <div className="counter">
           <section>
             <h2>Find a product</h2>
-            <p>Scan a label or search by name, SKU or barcode.</p>
+            <p>Search by name, SKU or barcode.</p>
             <form
               className="scanRow"
               onSubmit={(e) => {
@@ -416,24 +499,61 @@ function Counter({
               }}
             >
               <input
-                aria-label="Scan or search"
+                aria-label={cameraAccess ? "Scan or search" : "Search products"}
                 ref={input}
                 value={query}
                 onChange={(e) => search(e.target.value)}
-                placeholder="Scan or type a product code"
+                placeholder="Enter a product name or code"
                 autoComplete="off"
               />
               <button disabled={!register.operating || !query.trim()}>
                 Add match
               </button>
             </form>
-            <button
-              disabled={!register.operating}
-              className="link"
-              onClick={() => scan(!camera)}
-            >
-              {camera ? "Stop camera" : "Scan with camera"}
-            </button>
+            {cameraAccess && (
+              <div className="scanActions" ref={scanner}>
+                {camera && register.operating ? (
+                  <Scanner
+                    preference={["stockweave", "camera", org, operator].join(
+                      ":",
+                    )}
+                    close={() => scan(false)}
+                    read={(code) => {
+                      scan(false);
+                      try {
+                        add(match(register.items, code), true, true);
+                      } catch (e) {
+                        tell((e as Error).message);
+                      }
+                    }}
+                  />
+                ) : (
+                  <>
+                    {cameraBill && (
+                      <span role="status">Last scan · {captured}</span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!register.operating || !queue.online}
+                      onClick={openScanner}
+                    >
+                      {cameraBill ? "Scan another item" : "Scan with camera"}
+                    </button>
+                    {cameraBill && (
+                      <button
+                        className="link"
+                        type="button"
+                        onClick={() =>
+                          document.getElementById("billHeading")?.focus()
+                        }
+                      >
+                        Review bill · {amount(due)}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             {query && (
               <button
                 type="button"
@@ -446,7 +566,6 @@ function Counter({
                 Clear search
               </button>
             )}{" "}
-            {camera && <Scanner read={lookup} close={() => scan(false)} />}
             {label && (
               <Label item={label} close={() => printLabel(undefined)} />
             )}
@@ -551,9 +670,13 @@ function Counter({
                       <button
                         type="button"
                         className="link"
-                        onClick={() =>
-                          update(cart.filter((x) => x.id !== l.id))
-                        }
+                        onClick={() => {
+                          if (cart.length === 1) {
+                            setCaptured("");
+                            setCash("");
+                          }
+                          update(cart.filter((x) => x.id !== l.id));
+                        }}
                       >
                         Remove
                       </button>
@@ -587,13 +710,54 @@ function Counter({
                           )
                         }
                       />
-                      <b>{amount(totals([l], 0, 0).total)}</b>
+                      <b>{amount(totals([l], discountBps, taxBps).total)}</b>
                     </div>
+                    <details className="lineRates">
+                      <summary>
+                        Item rates · {(l.discountBps ?? discountBps) / 100}% off
+                        · {(l.taxBps ?? taxBps) / 100}% {isINR ? "GST" : "tax"}
+                      </summary>
+                      <div className="rates">
+                        {(["discountBps", "taxBps"] as const).map((key) => (
+                          <label key={key}>
+                            {key === "taxBps"
+                              ? isINR
+                                ? "Item GST %"
+                                : "Item tax %"
+                              : "Item discount %"}
+                            <input
+                              aria-label={
+                                (key === "taxBps"
+                                  ? "Tax for "
+                                  : "Discount for ") + i?.sku
+                              }
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              max="100"
+                              step=".01"
+                              placeholder="Bill rate"
+                              defaultValue={
+                                l[key] === undefined ? "" : l[key] / 100
+                              }
+                              onChange={(e) =>
+                                changeRate(l.id, key, e.target.value)
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <small>
+                        Blank fields use the bill rates. Each item rate replaces
+                        its bill rate.
+                      </small>
+                    </details>
                   </div>
                 );
               })}
               {cart.length > 0 && (
                 <>
+                  <strong>Bill rates</strong>
                   <div className="rates">
                     <label>
                       Discount %
@@ -608,7 +772,7 @@ function Counter({
                       />
                     </label>
                     <label>
-                      Tax %
+                      {isINR ? "Total GST %" : "Tax %"}
                       <input
                         type="number"
                         value={tax}
@@ -627,9 +791,42 @@ function Counter({
                     <div className="row">
                       Discount <span>{amount(-sums.discount)}</span>
                     </div>
-                    <div className="row">
-                      Tax <span>{amount(sums.tax)}</span>
-                    </div>
+                    {isINR && (
+                      <label>
+                        GST treatment
+                        <select
+                          value={mode}
+                          onChange={(e) => setMode(e.target.value)}
+                        >
+                          <option value="split">CGST + SGST</option>
+                          <option value="igst">IGST</option>
+                        </select>
+                      </label>
+                    )}
+                    {isINR && mode === "split" ? (
+                      <>
+                        <div className="row">
+                          CGST <span>{amount(Math.floor(sums.tax / 2))}</span>
+                        </div>
+                        <div className="row">
+                          SGST{" "}
+                          <span>
+                            {amount(sums.tax - Math.floor(sums.tax / 2))}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="row">
+                        {isINR ? "IGST" : "Tax"}
+                        <span>{amount(sums.tax)}</span>
+                      </div>
+                    )}
+                    {isINR && (
+                      <small>
+                        Enter the full GST rate. Tax is calculated after
+                        discounts.
+                      </small>
+                    )}
                   </div>
                   <div className="row due">
                     {due < 0 ? "Refund due" : "Amount due"}
@@ -637,25 +834,88 @@ function Counter({
                   </div>
                   <label>
                     Recorded method
-                    <select name="payment">
+                    <select
+                      name="payment"
+                      value={method}
+                      onChange={(e) => {
+                        setMethod(e.target.value);
+                        setCash("");
+                      }}
+                    >
                       <option value="cash">Cash</option>
                       <option value="card">Card</option>
                       <option value="upi">UPI</option>
                     </select>
                   </label>
-                  <small>
-                    Records payment only. No money moves through StockWeave.
-                  </small>
+                  {method === "cash" && due > 0 ? (
+                    <div className="cashSettlement">
+                      <label>
+                        Cash received
+                        <input
+                          type="number"
+                          min="0"
+                          max="90071992547409"
+                          inputMode="decimal"
+                          step=".01"
+                          required={cameraBill}
+                          value={cash}
+                          placeholder={
+                            cameraBill ? "Enter amount" : "Exact amount"
+                          }
+                          onChange={(e) => setCash(e.target.value)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => setCash((due / 100).toFixed(2))}
+                      >
+                        Exact cash
+                      </button>
+                      {cash && (
+                        <strong role="status">
+                          {received < due ? "Still due " : "Give change "}
+                          {amount(Math.abs(received - due))}
+                        </strong>
+                      )}
+                    </div>
+                  ) : (
+                    <p>
+                      {due <= 0
+                        ? "Confirm any refund before continuing."
+                        : "Verify successful " +
+                          method.toUpperCase() +
+                          " payment in your payment app or terminal. StockWeave only records settlement."}
+                    </p>
+                  )}
+                  {locked && (
+                    <p role="alert">
+                      Connect and resolve pending sales before completing this
+                      camera bill.
+                    </p>
+                  )}
                   <label className="confirm">
                     <input
                       type="checkbox"
+                      name="settled"
                       required
-                      key={JSON.stringify([cart, tax, discount, exchange])}
+                      key={JSON.stringify([
+                        cart,
+                        tax,
+                        discount,
+                        exchange,
+                        method,
+                        cash,
+                        mode,
+                      ])}
                     />
                     I confirm this amount is settled.
                   </label>
                   <button
                     disabled={
+                      camera ||
+                      locked ||
+                      shortCash ||
                       !register.operating ||
                       cart.some(
                         (l) =>
@@ -670,7 +930,7 @@ function Counter({
                   >
                     {exchange
                       ? "Complete exchange"
-                      : queue.online && !queue.entries.length
+                      : cameraBill || (queue.online && !queue.entries.length)
                         ? "Complete sale"
                         : "Queue settled sale"}
                   </button>
@@ -707,6 +967,15 @@ function Counter({
               <button onClick={() => window.print()}>Print / Save PDF</button>
             </div>
             <Invoice bill={bill} />
+            {cameraAccess && (
+              <button
+                type="button"
+                className="noPrint"
+                onClick={() => navigate("Register")}
+              >
+                Next customer
+              </button>
+            )}
             {!!selected && register.operating && (
               <form className="noPrint" onSubmit={reverse}>
                 <h2>Return a product</h2>
@@ -897,7 +1166,14 @@ function refundShare(
     part(Math.min(quantity, previous + Math.max(0, amount))) - part(previous)
   );
 }
-export default function Pos({ operator, org, sites, back, request }: Props) {
+export default function Pos({
+  role,
+  operator,
+  org,
+  sites,
+  back,
+  request,
+}: Props) {
   const outlets = sites.filter((s) => s.kind === "outlet");
   const [chosen, select] = useView("pos.site", outlets[0]?.id || "");
   const site = outlets.some((o) => o.id === chosen)
@@ -928,8 +1204,9 @@ export default function Pos({ operator, org, sites, back, request }: Props) {
       </div>
       {site ? (
         <Counter
+          role={role}
           operator={operator}
-          key={operator + site}
+          key={operator + role + site}
           site={site}
           org={org}
           request={request}

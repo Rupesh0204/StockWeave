@@ -1038,6 +1038,7 @@ export default function Workspace({ api }: { api: string }) {
             <Simulator key={org} back={() => go("home")} />
           ) : page === "pos" ? (
             <Pos
+              role={team.role}
               operator={operator}
               key={org}
               org={org}
@@ -1047,6 +1048,7 @@ export default function Workspace({ api }: { api: string }) {
             />
           ) : page === "inventory" ? (
             <Inventory
+              role={team.role}
               initialSite={query}
               key={org + query}
               org={org}

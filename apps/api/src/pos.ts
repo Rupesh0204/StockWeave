@@ -6,11 +6,18 @@ const quantity = z
   .positive()
   .max(10000)
   .refine((q) => Number(q.toFixed(3)) === q);
+const rate = z.int().min(0).max(10000);
 const payment = {
+  camera: z.literal(true).optional(),
+  expectedDue: z.int().optional(),
+  cashReceived: z.int().nonnegative().optional(),
+  taxMode: z.enum(["split", "igst"]).optional(),
   items: z
     .array(
       z.strictObject({
         id: z.uuid(),
+        discountBps: rate.optional(),
+        taxBps: rate.optional(),
         quantity,
         price: z.int().min(0).max(2147483647),
         currency: z.enum(["INR", "USD"]),

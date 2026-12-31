@@ -15,7 +15,21 @@ test("checkout only accepts confirmed, unique, positive, bounded lines", () => {
     payment: "cash",
   };
   expect(posActions.posCommit.safeParse(data).success).toBe(true);
+  expect(
+    posActions.posCommit.safeParse({
+      ...data,
+      camera: true,
+      taxMode: "split",
+      cashReceived: 1500,
+      expectedDue: 1260,
+      items: [{ ...item, taxBps: 150, discountBps: 1000 }],
+    }).success,
+  ).toBe(true);
   for (const change of [
+    { camera: "yes" },
+    { taxMode: "other" },
+    { cashReceived: -1 },
+    { items: [{ ...item, taxBps: 10001 }] },
     { items: [] },
     { items: [item, item] },
     { items: [{ ...item, quantity: 0 }] },
