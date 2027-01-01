@@ -30,6 +30,12 @@ const server = createApp(
 server.headersTimeout = 15000;
 server.requestTimeout = 30000;
 server.keepAliveTimeout = 5000;
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => {
+    server.close(() => {
+      void db?.close();
+    });
+  });
 if (db)
   server.once("listening", () => {
     const stopSignals = startSignals(db, env.INTELLIGENCE_URL);

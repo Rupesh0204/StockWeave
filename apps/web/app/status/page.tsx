@@ -16,11 +16,9 @@ export default async function Home() {
   return (
     <main className="max-w-2xl mx-auto px-6 py-24">
       <Brand />
-      <p className="text-sm text-teal-800 mt-2">
-        Your Business Impact Partner
-      </p>
+      <p className="text-sm text-teal-800 mt-2">Your Business Impact Partner</p>
       <h1 className="text-4xl tracking-tight font-bold mt-3 mb-8">
-        Local service status
+        Service status
       </h1>
       <dl className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
         {services.map(([name, value]) => (

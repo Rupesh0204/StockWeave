@@ -5,7 +5,8 @@ export async function proxy(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   const reset = path === "/auth/reset-password";
   const callback = path === "/auth/callback" || (reset && Boolean(code));
-  const redirect = (to: string) => NextResponse.redirect(new URL(to, req.url));
+  const redirect = (to: string) =>
+    NextResponse.redirect(new URL(to, process.env.FRONTEND_URL || req.url));
   let response = callback
     ? redirect(reset ? "/auth/reset-password" : "/workspace")
     : NextResponse.next({ request: req });

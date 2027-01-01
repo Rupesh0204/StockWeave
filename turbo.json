@@ -14,7 +14,11 @@
     },
     "build": {
       "cache": false,
-      "env": ["API_URL"]
+      "env": [
+        "API_URL",
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+      ]
     }
   }
 }
