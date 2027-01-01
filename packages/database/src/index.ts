@@ -62,6 +62,17 @@ export async function dispatch(
   action: string,
   data: object,
 ) {
+  if (action === "loginScope") {
+    try {
+      const [row] =
+        await client`select bia.login_scope(${actor}::uuid) as result`;
+      return row.result;
+    } catch (error) {
+      // During rolling upgrades older databases still require the full overview.
+      if ((error as { code?: string }).code !== "42883") throw error;
+      return dispatch(client, actor, "overview", {});
+    }
+  }
   if (action === "watchStock") {
     const [row] =
       await client`select bia.stock_watch(${actor}::uuid,${(data as { organizationId: string }).organizationId}::uuid) as result`;

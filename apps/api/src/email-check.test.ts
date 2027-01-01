@@ -56,6 +56,7 @@ test("workspace enforces step-up for current privileged memberships across sessi
       expect(
         (await post("workspace", { organizationId: randomUUID() })).status,
       ).toBe(403);
+    expect(db.account).toHaveBeenLastCalledWith(id, "loginScope", {});
     expect(codes.send).not.toHaveBeenCalled();
     expect((await post("otp/send", { email: "another@example.org" })).ok).toBe(
       true,

@@ -55,6 +55,10 @@ export function createApp(
   );
   app.use(
     "/api/v1",
+    (_req, res, next) => {
+      res.set("Cache-Control", "private, no-store");
+      next();
+    },
     limit(900, (req) => req.ip ?? "unknown"),
   );
   app.get("/api/v1/auth/me", requireUser(auth.verify), (_req, res) => {

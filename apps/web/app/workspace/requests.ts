@@ -22,6 +22,27 @@ const reads = new Set([
   "supplyMap",
   "importHistory",
 ]);
+export function recoveryMessage(action: string, waitSeconds = 0) {
+  if (action === "posCommit")
+    return "Payment or invoice status is uncertain. Check receipts and pending sales before taking payment again.";
+  if (
+    reads.has(action) ||
+    [
+      "watchStock",
+      "impact",
+      "scenario",
+      "assistant",
+      "recommend",
+      "forecast",
+      "forecastDemo",
+      "signalDemo",
+    ].includes(action)
+  )
+    return waitSeconds > 0
+      ? "Service temporarily unavailable. Retry in " + waitSeconds + " seconds."
+      : "Connection interrupted. Check your network and retry.";
+  return "Save status is uncertain. Refresh and check the latest record before submitting again.";
+}
 export function createReadPool() {
   const pending = new Map<string, Promise<unknown>>();
   function clear() {

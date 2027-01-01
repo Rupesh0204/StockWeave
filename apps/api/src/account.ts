@@ -1,3 +1,4 @@
+import { recoverReads, transient } from "./performance.js";
 import { stockChannel } from "./channel.js";
 import { reportInput, runReport } from "./reports.js";
 import { integrationActions } from "./integrations.js";
@@ -257,6 +258,7 @@ export const accountActions = Object.keys(actions);
 export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
   const router = Router();
   const changes = stockChannel();
+  if (db?.account) db = { account: recoverReads(db.account.bind(db)) };
   router.use(
     ["/saveProduct", "/importProducts", "/posCommit", "/importEvent"],
     json({ limit: "256kb" }),
@@ -390,21 +392,7 @@ export function accountRouter(db?: Partial<AccountStore>, intelligence = "") {
       res.json({ data: result });
     } catch (error) {
       const code = (error as { code?: string }).code;
-      if (
-        code &&
-        [
-          "57014",
-          "55P03",
-          "40P01",
-          "40001",
-          "53300",
-          "57P01",
-          "ECONNRESET",
-          "ETIMEDOUT",
-          "CONNECTION_CLOSED",
-          "CONNECT_TIMEOUT",
-        ].includes(code)
-      ) {
+      if (transient(code)) {
         res.set("Retry-After", "3");
         return fail(503, "TEMPORARILY_UNAVAILABLE");
       }

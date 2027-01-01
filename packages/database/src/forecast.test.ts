@@ -18,6 +18,18 @@ test("daily forecast history respects outlet permissions, voids, gaps and local 
  where business_day=(now() at time zone 'Asia/Kolkata')::date-3;
  set role bia_runtime;`,
     );
+    const roles = async (actor: string) =>
+      (
+        await db.query<{ s: { organizations: { role: string }[] } }>(
+          "select bia.login_scope($1) s",
+          [actor],
+        )
+      ).rows[0].s.organizations;
+    expect(await roles(org)).toEqual([{ role: "owner" }]);
+    expect(await roles(staff)).toEqual([{ role: "branch_manager" }]);
+    await expect(
+      roles("00000000-0000-4000-8000-000000000090"),
+    ).rejects.toThrow();
     const cfg = {
       ...scope,
       variantId: org,

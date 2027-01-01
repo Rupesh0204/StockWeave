@@ -61,9 +61,21 @@ test("forecasting keeps simulated predictions out of persistence and sends no id
       }),
     ).toEqual(response);
     expect(account.mock.calls.map((c) => c[1])).toEqual(["forecast"]);
+    expect(http).toHaveBeenCalledTimes(2);
+    account.mockRejectedValueOnce({ code: "42501" });
+    await expect(
+      runForecast(account, id, "forecast", live, "http://localhost"),
+    ).rejects.toMatchObject({ code: "42501" });
+    expect(http).toHaveBeenCalledTimes(2);
     http.mockRejectedValueOnce(Error("offline"));
     expect(
-      await runForecast(account, id, "forecast", live, "http://localhost"),
+      await runForecast(
+        account,
+        id,
+        "forecast",
+        { ...live, horizon: 14 },
+        "http://localhost",
+      ),
     ).toBeNull();
   } finally {
     vi.unstubAllGlobals();

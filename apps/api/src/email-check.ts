@@ -64,7 +64,12 @@ export function verification(codes: MailCodes, db?: Partial<AccountStore>) {
     const fail = (status: number, code: string) =>
       res.status(status).json({ error: { code, requestId: req.id } });
     try {
-      const info = await db.account(user.id, "overview", {});
+      const full = req.method === "POST" && req.path === "/overview";
+      const info = await db.account(
+        user.id,
+        full ? "overview" : "loginScope",
+        {},
+      );
       const needs = overview
         .parse(info)
         .organizations.some((o) => roles.has(o.role));
@@ -93,10 +98,10 @@ export function verification(codes: MailCodes, db?: Partial<AccountStore>) {
       }
       if (req.path.startsWith("/otp/"))
         return res.json({ data: { verified: true } });
-      if (req.method === "POST" && req.path === "/overview")
-        res.locals.overview = info;
+      if (full) res.locals.overview = info;
       return next();
     } catch {
+      res.set("Retry-After", "3");
       return fail(503, "VERIFICATION_UNAVAILABLE");
     }
   });

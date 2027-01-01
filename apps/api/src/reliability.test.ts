@@ -97,6 +97,8 @@ test("live updates, input validation, timeouts and employee quotas", async () =>
       batch: "ABC",
     });
     expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get("retry-after")).toBe("3");
+    expect(unavailable.headers.get("cache-control")).toContain("no-store");
     expect(await unavailable.text()).not.toContain("server details");
     for (let i = 0; i < 24; i++)
       expect((await post("forecast", {})).status).toBe(422);

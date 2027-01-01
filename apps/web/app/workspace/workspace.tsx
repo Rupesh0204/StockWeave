@@ -9,7 +9,7 @@ import {
   type WorkDetails,
 } from "./profile";
 import EmailCheck from "./email-check";
-import { createReadPool } from "./requests";
+import { createReadPool, recoveryMessage } from "./requests";
 import { ViewScope, Pages } from "./lists";
 import Shell from "./shell";
 import Dashboard from "./dashboard";
@@ -211,7 +211,18 @@ export default function Workspace({ api }: { api: string }) {
         body: JSON.stringify(data),
         signal: signal ?? AbortSignal.timeout(expectedUser ? 25000 : 60000),
         cache: "no-store",
+      }).catch((error) => {
+        if (signal?.aborted) throw error;
+        throw Error(recoveryMessage(action));
       });
+      if ([502, 503, 504].includes(response.status)) {
+        throw Error(
+          recoveryMessage(
+            action,
+            Number(response.headers.get("Retry-After")) || 3,
+          ),
+        );
+      }
       if (response.status === 429)
         throw Error(
           "Too many requests. Retry in " +

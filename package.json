@@ -9,6 +9,9 @@
     "lint": "eslint apps packages",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.ts\"",
     "db:migrate": "pnpm --filter @stockweave/database migrate",
+    "db:backup": "node scripts/backup.mjs create",
+    "db:verify": "node scripts/backup.mjs verify",
+    "db:restore": "node scripts/backup.mjs restore",
     "db:seed": "pnpm --filter @stockweave/database seed",
     "test:browser": "playwright test"
   },
