@@ -345,7 +345,7 @@ export default function Forecast({
     ? outlets.map((name) => ({ id: name, name }))
     : options?.locations || [];
   const variants = demo
-    ? products.map((p) => ({ ...p, id: p.sku, unit: "piece" }))
+    ? products.map((p) => ({ ...p, id: p.sku, unit: "pack" }))
     : options?.variants || [];
   const locationId = site || locations[0]?.id;
   const item = variants.find((v) => v.id === sku) || variants[0];
@@ -416,8 +416,9 @@ export default function Forecast({
         </div>
         {demo ? (
           <p className="notice">
-            Synthetic data only · 2025, seed 42. Training stops on December 3.
-            Later simulated sales are shown for comparison and never saved.
+            FINEST sample · Synthetic data only · 2025, seed 42. Training stops
+            on December 3. Later simulated sales are shown for comparison and
+            never saved.
           </p>
         ) : (
           <p>

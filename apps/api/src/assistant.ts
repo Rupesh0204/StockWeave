@@ -257,7 +257,7 @@ export async function ask(
     if (!e)
       return { ...site, n: null, value: "Unknown", evidence: recall + s.issue };
     const source = demo
-      ? "Illustrative demand of 30 pairs per day."
+      ? "Illustrative demand of 30 packs per day."
       : e.model +
         " forecast using sales through " +
         e.through +

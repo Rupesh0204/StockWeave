@@ -12,8 +12,14 @@ import {
 test("repeatable history isolates the event and conserves stock and shipments", () => {
   const normal = dataset({ ...initial, event: "normal" });
   const rows = dataset(initial);
-  expect(rows).toHaveLength(2920);
+  expect(rows).toHaveLength(23360);
   expect(rows).toEqual(dataset(initial));
+  expect(new Set(rows.map((r) => r.sku)).size).toBe(32);
+  expect([...new Set(rows.map((r) => r.outlet))]).toEqual([
+    "Chopda",
+    "Chikhli",
+  ]);
+  expect(rows[0].revenueINR).toBe((rows[0].sold * 8999) / 100);
   expect(rows.some((r) => r.unmet > 0 && r.event === "surge")).toBe(true);
   expect(
     rows
@@ -85,7 +91,7 @@ test("mobile replay, reset and offline CSV export", async ({ page }) => {
     });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   await expect(page.getByText("2025-11-01 · Regional surge")).toBeVisible();
-  await page.getByLabel("Outlet").selectOption("Pune");
+  await page.getByLabel("Outlet").selectOption("Chikhli");
   await page.getByRole("combobox", { name: "Scenario" }).selectOption("delay");
   await page.getByLabel("Replay day").press("ArrowRight");
   await expect(page.getByText("2025-11-02 · Delivery delay")).toBeVisible();
@@ -96,9 +102,9 @@ test("mobile replay, reset and offline CSV export", async ({ page }) => {
   await page.getByText("Download CSV").click();
   const file = await pending;
   expect(readFileSync(await file.path(), "utf8")).toBe(
-    csv({ ...initial, outlet: "Pune", event: "delay" }),
+    csv({ ...initial, outlet: "Chikhli", event: "delay" }),
   );
   await page.getByText("Reset scenario").click();
-  await expect(page.getByLabel("Outlet")).toHaveValue("Jaipur");
+  await expect(page.getByLabel("Outlet")).toHaveValue("Chopda");
   await expect(page.getByText("2025-11-01 · Regional surge")).toBeVisible();
 });

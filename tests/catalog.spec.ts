@@ -9,15 +9,20 @@ import {
 } from "../apps/web/app/workspace/catalog-data";
 
 test("CSV preserves codes, validates amounts and rejects duplicate rows", () => {
-  const cats = [{ name: "Apparel", subcategory: "Shirts", id: "shirts" }];
+  const cats = [
+    { name: "Aquatic Feed", subcategory: "Freshwater", id: "shirts" },
+  ];
   expect(minor("0.29")).toBe(29);
   expect(() => minor("1.999")).toThrow();
-  const [p] = parseCatalog(template.replace("LIN-M,,", "LIN-M,00012,"), cats);
-  expect(p.variants).toHaveLength(2);
-  expect(p.variants[0]).toMatchObject({ barcode: "00012", price: 89999 });
-  expect(() => parseCatalog(template.replace("LIN-L", "lin-m"), cats)).toThrow(
-    /Row 3/,
+  const [p] = parseCatalog(
+    template.replace("SAMPLE-250G,,", "SAMPLE-250G,00012,"),
+    cats,
   );
+  expect(p.variants).toHaveLength(2);
+  expect(p.variants[0]).toMatchObject({ barcode: "00012", price: 8999 });
+  expect(() =>
+    parseCatalog(template.replace("SAMPLE-1KG", "sample-250g"), cats),
+  ).toThrow(/Row 3/);
   expect(() => parseCatalog(template, [])).toThrow(/category/);
 });
 test("category, product, variants, pricing, CSV preview and mobile layout", async ({
@@ -87,12 +92,12 @@ test("category, product, variants, pricing, CSV preview and mobile layout", asyn
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
   await click("Create first category");
-  await page.locator("[name=name]").fill("Apparel");
-  await page.locator("[name=subcategory]").fill("Shirts");
+  await page.locator("[name=name]").fill("Aquatic Feed");
+  await page.locator("[name=subcategory]").fill("Freshwater");
   await click("Add category");
   await click("Products");
   await click("+ Add product");
-  await page.getByLabel("Product name").fill("Oxford shirt");
+  await page.getByLabel("Product name").fill("Red Beans");
   await click("+ Add variant");
   for (const i of [0, 1]) {
     await page
@@ -102,17 +107,15 @@ test("category, product, variants, pricing, CSV preview and mobile layout", asyn
     await page.locator("[name=cost]").nth(i).fill("99");
     await page.locator("[name=price]").nth(i).fill("289.55");
   }
-  await page
-    .locator("input[name=photo]")
-    .setInputFiles({
-      name: "sample.png",
-      mimeType: "image/png",
-      buffer: await page.screenshot(),
-    });
+  await page.locator("input[name=photo]").setInputFiles({
+    name: "sample.png",
+    mimeType: "image/png",
+    buffer: await page.screenshot(),
+  });
   await click("Save product");
   await expect(page.getByText("Product saved.", { exact: true })).toBeVisible();
   expect(uploaded).toBe(true);
-  await expect(page.getByText("Oxford shirt")).toBeVisible();
+  await expect(page.getByText("Red Beans")).toBeVisible();
   await page.locator("summary").first().click();
   await expect(page.getByText("TEST-1", { exact: true })).toBeVisible();
   await click("Import CSV");
@@ -123,7 +126,7 @@ test("category, product, variants, pricing, CSV preview and mobile layout", asyn
   });
   await expect(page.getByText("Preview · 1 new products")).toBeVisible();
   await click("Confirm import");
-  await expect(page.getByText("Linen shirt")).toBeVisible();
+  await expect(page.getByText("Sample Green Beans")).toBeVisible();
   await page.setViewportSize({ width: 360, height: 750 });
   expect(
     await page.evaluate(() => document.body.scrollWidth),

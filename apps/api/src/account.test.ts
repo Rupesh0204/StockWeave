@@ -106,7 +106,7 @@ test("account requests use only the verified actor and reject forged fields", as
     expect((await post("scenario", scenario)).status).toBe(403);
     expect(
       (await (await post("scenario", scenario)).json()).data.protectedRevenue,
-    ).toBe(8000000);
+    ).toBe(796000);
     const scope = { organizationId: id, locationId: id };
     const incoming = {
       ...scope,

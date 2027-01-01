@@ -172,8 +172,8 @@ function Replay({ org, request }: { org: string; request: Request }) {
     <section>
       <h2>Simulator replay</h2>
       <p>
-        Synthetic sales only. The event begins June 30, 2025 and runs for 14
-        days. No live alerts are created.
+        FINEST sample · Synthetic sales only. The event begins June 30, 2025 and
+        runs for 14 days. No live alerts are created.
       </p>
       <fieldset disabled={busy}>
         <form
@@ -244,7 +244,7 @@ function Replay({ org, request }: { org: string; request: Request }) {
         </form>
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      {result && <Evidence result={result} unit="pieces" />}
+      {result && <Evidence result={result} unit="packs" />}
     </section>
   );
 }

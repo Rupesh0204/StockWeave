@@ -42,9 +42,9 @@ test("illustrative arithmetic follows the underlying impact model", async () => 
   const query = (question: string, shipment = false) =>
     ask(async () => ({}), id, { ...example, question, shipment }, "");
   expect((await query("How much revenue could we lose?")).answer).toBe(
-    "₹1,00,000",
+    "₹9,950",
   );
-  expect((await query("revenue risk", true)).answer).toBe("₹40,000");
+  expect((await query("revenue risk", true)).answer).toBe("₹3,980");
   expect((await query("restock")).rows[0]).toMatchObject({ plan: true, n: 50 });
   expect((await query("demand")).rows[0].n).toBe(90);
 });

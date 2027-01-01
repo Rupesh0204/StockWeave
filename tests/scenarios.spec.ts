@@ -68,11 +68,16 @@ test("scenario comparison isolates edits, late arrivals and sparse history", asy
     });
 
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  await expect(page.getByText("Live outlet", { exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByText("Worked example").click();
   const compare = () =>
     page.getByRole("button", { name: "Compare scenarios" }).click();
   const protectedSales = page.locator(".scenarioHero strong").last();
   await compare();
-  await expect(protectedSales).toHaveText("₹80,000");
+  await expect(protectedSales).toHaveText("₹7,960");
   await page.locator("summary").nth(3).click();
   await expect(page.locator("details").nth(3)).toContainText("40 arriving");
   for (const width of [320, 390, 800, 1280]) {

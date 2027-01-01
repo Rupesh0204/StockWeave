@@ -194,7 +194,7 @@ export async function runImpact(
     await account(actor, "forecastDemo", {
       organizationId: input.organizationId,
     });
-    const base = { unit: "pair", price: 200000, currency: "INR", asOf: null };
+    const base = { unit: "pack", price: 19900, currency: "INR", asOf: null };
     const points = ["2026-01-01", "2026-01-02", "2026-01-03"].map((day) => ({
       day,
       units: 30,
@@ -209,7 +209,7 @@ export async function runImpact(
       sites: [
         project(
           {
-            name: "Jaipur · Example",
+            name: "Chopda · Example",
             id: "sample",
             price: base.price,
             today: points[0].day,

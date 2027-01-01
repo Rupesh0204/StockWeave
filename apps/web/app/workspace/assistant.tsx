@@ -129,14 +129,17 @@ export default function Assistant({
         </div>
         {demo ? (
           <>
-            <p>Jaipur · 40 pairs available · 30 expected daily for 3 days</p>
+            <p>
+              Chopda · Green Beans 1 kg · 40 packs available · 30 expected daily
+              for 3 days
+            </p>
             <label className="impactCheck">
               <input
                 type="checkbox"
                 checked={shipment}
                 onChange={(e) => ship(e.target.checked)}
               />
-              Include 30 pairs arriving before day two
+              Include 30 packs arriving before day two
             </label>
           </>
         ) : offline ? (

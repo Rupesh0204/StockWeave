@@ -2,6 +2,7 @@
 import { useState } from "react";
 import {
   initial,
+  leadDays,
   events,
   history,
   products,
@@ -32,7 +33,7 @@ function download(config: Scenario) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 const descriptions = {
-  normal: "Weekend traffic, wedding season and summer demand only.",
+  normal: "Weekend traffic, summer feeding and winter aquarium setups.",
   surge: "Demand jumps to 4× the seasonal baseline and fades back to normal.",
   delay:
     "Warehouse deliveries pause. Pending shipments arrive when the delay ends or on their original due date, whichever is later.",
@@ -76,8 +77,8 @@ export default function Simulator({ back }: { back: () => void }) {
           </button>
         </div>
         <p>
-          Explore a fictional retail network. Changing these controls never
-          touches live sales or inventory.
+          Practice with the FINEST sample catalog and simulated sales. Changing
+          these controls never touches live sales or inventory.
         </p>
         <div className="simInputs">
           <label>
@@ -295,15 +296,17 @@ export default function Simulator({ back }: { back: () => void }) {
         <small>
           Drag to inspect any day of the year. Shading marks the event. Missed
           sales equal unmet units × list price. The warehouse has unlimited
-          supply with delivery in {outlet === "Jaipur" ? 2 : 4} days under
-          normal conditions.
+          supply with delivery in {leadDays(outlet)} days under normal
+          conditions.
         </small>
       </section>
       <section className="row">
         <div>
           <h2>Export synthetic history</h2>
           <small>
-            2 outlets × 4 variants × 365 days · 2,920 daily rows · INR
+            {outlets.length} outlets × {products.length} variants × 365 days ·{" "}
+            {(outlets.length * products.length * 365).toLocaleString("en-IN")}{" "}
+            daily rows · INR
           </small>
         </div>
         <button onClick={() => download(config)}>Download CSV</button>

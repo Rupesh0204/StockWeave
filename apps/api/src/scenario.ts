@@ -134,10 +134,10 @@ export async function runScenario(
     const today = "2026-01-01";
     const site = {
       id: "example",
-      name: "Jaipur · Example",
+      name: "Chopda · Example",
       today,
       minimum: 5,
-      price: 200000,
+      price: 19900,
       recall: false,
       sold: 0,
       lots: [
@@ -153,7 +153,7 @@ export async function runScenario(
     }));
     return compareScenarios(
       site,
-      { asOf: today, currency: "INR", unit: "pair", price: 200000 },
+      { asOf: today, currency: "INR", unit: "pack", price: 19900 },
       { model: "example", through: "2025-12-31", points },
       changes,
     );

@@ -26,7 +26,7 @@ const prediction = {
     high: 40,
   })),
 };
-test("shipment before day two reduces three-day loss from 50 to 20 pairs", async () => {
+test("shipment before day two reduces three-day loss from 50 to 20 packs", async () => {
   for (const shipment of [true, false]) {
     const r = await runImpact(
       async () => ({}),
@@ -35,7 +35,7 @@ test("shipment before day two reduces three-day loss from 50 to 20 pairs", async
       "",
     );
     expect(r.sites[0].estimate).toMatchObject({
-      risk: shipment ? 4000000 : 10000000,
+      risk: shipment ? 398000 : 995000,
       extra: shipment ? 20 : 50,
       first: shipment ? "2026-01-03" : "2026-01-02",
     });

@@ -283,7 +283,8 @@ export default function Impact({
         {demo ? (
           <>
             <p>
-              40 pairs on hand · 30 expected daily for 3 days · ₹2,000 per pair
+              Chopda · Green Beans 1 kg · 40 packs on hand · 30 expected daily
+              for 3 days · ₹199 per pack
             </p>
             <label className="impactCheck">
               <input
@@ -291,7 +292,7 @@ export default function Impact({
                 checked={shipment}
                 onChange={(e) => ship(e.target.checked)}
               />
-              Receive 30 pairs before day two
+              Receive 30 packs before day two
             </label>
           </>
         ) : loading ? (

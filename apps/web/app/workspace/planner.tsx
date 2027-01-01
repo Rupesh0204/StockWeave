@@ -51,8 +51,8 @@ export default function Planner({
       currency,
       minimumFractionDigits: 0,
     });
-  const [margin, setMargin] = useState(demo ? "600" : ""),
-    [freight, setFreight] = useState(demo ? "2000" : "");
+  const [margin, setMargin] = useState(demo ? "82" : ""),
+    [freight, setFreight] = useState(demo ? "200" : "");
   async function compare() {
     wait(true);
     fail(false);

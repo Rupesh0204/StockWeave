@@ -189,7 +189,7 @@ export default function Scenarios({
   back: () => void;
 }) {
   const [options, setOptions] = useState<Options>(),
-    [demo, sample] = useState(true),
+    [demo, sample] = useState(false),
     [locationId, pick] = useState(""),
     [variantId, select] = useState(""),
     [horizon, period] = useState(7);
@@ -218,7 +218,7 @@ export default function Scenarios({
     };
   }, [org, request, revision]);
   const unit = demo
-    ? "pair"
+    ? "pack"
     : options?.variants.find((v) => v.id === variantId)?.unit;
   const days = demo ? 7 : horizon;
   function clear() {
@@ -277,7 +277,7 @@ export default function Scenarios({
       </p>
       <fieldset disabled={busy} onChange={clear}>
         <div className="row">
-          {[true, false].map((d) => (
+          {[false, true].map((d) => (
             <button
               key={String(d)}
               type="button"
@@ -295,8 +295,8 @@ export default function Scenarios({
         </div>
         {demo ? (
           <p>
-            Jaipur · 100 pairs on hand · 20 expected sales daily for 7 days · 50
-            pairs due on day 4 · ₹2,000 per pair
+            Chopda · Green Beans 1 kg · 100 packs on hand · 20 expected sales
+            daily for 7 days · 50 packs due on day 4 · ₹199 per pack
           </p>
         ) : offline ? (
           <button

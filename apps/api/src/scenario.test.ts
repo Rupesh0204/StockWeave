@@ -42,8 +42,8 @@ test("sample exposes the cost of a surge and the effect of late recovery", async
   const account = vi.fn(async () => ({}));
   const result = await runScenario(account, id, input, "");
   expect(result).toMatchObject({
-    riskChange: 8000000,
-    protectedRevenue: 8000000,
+    riskChange: 796000,
+    protectedRevenue: 796000,
   });
   expect(result.cases?.map((c) => c.unmet)).toEqual([0, 40, 0]);
   expect(result.cases?.[1].first).toBe("2026-01-04");

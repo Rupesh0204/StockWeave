@@ -51,7 +51,7 @@ export const columns = [
 ];
 export const template =
   columns.join(",") +
-  "\r\nLinen shirt,Apparel,Shirts,Aster,piece,,LIN-M,,M,Teal,Classic,450,899.99\r\nLinen shirt,Apparel,Shirts,Aster,piece,,LIN-L,,L,Teal,Classic,450,899.99\r\n";
+  "\r\nSample Green Beans,Aquatic Feed,Freshwater,FINEST,pack,90,SAMPLE-250G,,250 g,,,29.25,89.99\r\nSample Green Beans,Aquatic Feed,Freshwater,FINEST,pack,90,SAMPLE-1KG,,1 kg,,,117,199\r\n";
 
 export function minor(value: string) {
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(value))

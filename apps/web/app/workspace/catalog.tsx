@@ -572,7 +572,7 @@ export default function Catalog({
           <h2>Categories</h2>
           <p>
             Use a subcategory to group products within a category, such as
-            Apparel / Shirts.
+            Aquatic Feed / Freshwater.
           </p>
           {[undefined, ...categories].map((c) => (
             <form

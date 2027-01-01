@@ -79,23 +79,23 @@ createRoot(document.getElementById("root")).render(<Impact org="00000000-0000-40
   await expect(page.getByText("More sales history needed")).toBeVisible();
   await page.getByRole("button", { name: "Worked example" }).click();
   await run();
-  await expect(page.locator(".networkSummary")).toContainText("₹1,00,000");
+  await expect(page.locator(".networkSummary")).toContainText("₹9,950");
   await page.getByText("Plan replenishment").click();
   await page.getByText("Compare sources").click();
   await expect(page.locator("article").first()).toContainText(
-    "₹16,000 net benefit",
+    "₹2,260 net benefit",
   );
   await expect(page.getByText("Review transfer draft")).toHaveCount(0);
   await page.getByRole("checkbox").check();
   await expect(page.locator(".networkSummary")).toHaveCount(0);
   await run();
-  await expect(page.locator(".networkSummary")).toContainText("₹40,000");
+  await expect(page.locator(".networkSummary")).toContainText("₹3,980");
   await page.locator("summary").click();
   await expect(page.locator(".impactDay").last()).toContainText("Unmet 20");
   await page.getByText("Plan replenishment").click();
   await page.getByText("Compare sources").click();
   await expect(page.locator("article").first()).toContainText(
-    "₹10,000 net benefit",
+    "₹1,440 net benefit",
   );
   for (const width of [1280, 800, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });

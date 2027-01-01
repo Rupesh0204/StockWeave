@@ -74,13 +74,13 @@ test("assistant scopes answers, shows evidence, clears stale results and separat
   const input = page.getByLabel("Your question");
   await input.fill("What revenue could we lose?");
   await input.press("Enter");
-  await expect(result).toContainText("₹1,00,000");
+  await expect(result).toContainText("₹9,950");
   await page.getByText("View evidence").click();
   await expect(page.getByText(/50 unmet/)).toBeVisible();
   await page.getByRole("checkbox").check();
   await expect(result).toHaveCount(0);
   await page.getByText("How much revenue is at risk?").click();
-  await expect(result).toContainText("₹40,000");
+  await expect(result).toContainText("₹3,980");
   await page.getByText("How much should we restock?").click();
   await expect(result).toContainText("20");
   await page.getByText("Plan replenishment").click();

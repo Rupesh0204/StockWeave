@@ -61,6 +61,6 @@ createRoot(document.getElementById("root")).render(<Forecast org="demo" request=
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
   }
-  await page.getByLabel("Outlet").selectOption("Pune");
+  await page.getByLabel("Outlet").selectOption("Chikhli");
   await expect(page.locator(".forecastDay")).toHaveCount(0);
 });

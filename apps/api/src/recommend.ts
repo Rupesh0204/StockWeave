@@ -224,15 +224,15 @@ export async function recommend(
       lots.push({ qty: 30, due: points[1].day, expires: null });
     const target = {
       id: "demo",
-      name: "Jaipur",
+      name: "Chopda",
       today: points[0].day,
       minimum: 5,
-      price: 200000,
+      price: 19900,
       recall: false,
       sold: 0,
       lots,
     };
-    const routes = ["Delhi warehouse", "Pune warehouse"].map((name, i) => ({
+    const routes = ["Nashik warehouse", "Khopoli warehouse"].map((name, i) => ({
       id: String(i),
       name,
       kind: "warehouse",
@@ -244,10 +244,10 @@ export async function recommend(
     }));
     return compare(
       {
-        unit: "pair",
+        unit: "pack",
         asOf: target.today,
         currency: "INR",
-        price: 200000,
+        price: 19900,
         sites: [target],
         room: 50,
         routes,
